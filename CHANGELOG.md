@@ -3,6 +3,11 @@
 All notable changes to Payment Unlock Assignment (`local_paymentunlockassign`) are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v1.2.9] - 2026-12-07
+
+### Changed
+- Supports Moodle 5.3. The declared supported range now runs to Moodle 5.3 (tested on 5.3.2), so the plugins overview no longer warns that this plugin does not support the site's Moodle version. No other changes; nothing to do after upgrading.
+
 ## [v1.2.8] - 2026-11-02
 
 ### Fixed

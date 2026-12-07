@@ -174,8 +174,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_paymentunlockassign';
-$plugin->version   = 2026110200;
-$plugin->release   = '1.2.8';
+$plugin->version   = 2026120700;
+$plugin->release   = '1.2.9';
 $plugin->requires  = 2024042200; // Moodle 4.4+: output hooks used in db/hooks.php.
-$plugin->supported = [404, 500];
+$plugin->supported = [404, 503];
 $plugin->maturity  = MATURITY_STABLE;
