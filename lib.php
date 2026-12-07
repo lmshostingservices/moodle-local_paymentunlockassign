@@ -317,6 +317,9 @@ function local_paymentunlockassign_get_lockdate($dates, $settings) {
 /**
  * Derive the display status of a student access record.
  * @package local_paymentunlockassign
+ * @param \stdClass $access
+ * @param int $lockdate
+ * @param int|null $now
  */
 function local_paymentunlockassign_derive_status($access, $lockdate, $now = null) {
     if ($now === null) {
@@ -456,6 +459,7 @@ function local_paymentunlockassign_should_show_paywall($access, $settings, $lock
  *
  * @param int $assignid  local_payunlock_access.assignid (= course-module id).
  * @param int $studentid User ID of the student.
+ * @param \stdClass|null $access
  * @package local_paymentunlockassign
  */
 function local_paymentunlockassign_remove_moodle_override($assignid, $studentid, $access = null) {
@@ -493,6 +497,8 @@ function local_paymentunlockassign_remove_moodle_override($assignid, $studentid,
 /**
  * Get or create a student access record.
  * @package local_paymentunlockassign
+ * @param int $studentid
+ * @param int $assignid
  */
 function local_paymentunlockassign_get_or_create_access($studentid, $assignid) {
     global $DB;
@@ -517,6 +523,11 @@ function local_paymentunlockassign_get_or_create_access($studentid, $assignid) {
 /**
  * Log an audit event.
  * @package local_paymentunlockassign
+ * @param string $eventtype
+ * @param array $data
+ * @param int|null $studentid
+ * @param int|null $assignid
+ * @param int|null $userid
  */
 function local_paymentunlockassign_log_event($eventtype, $data = [], $studentid = null, $assignid = null, $userid = null) {
     global $DB, $USER;
@@ -614,6 +625,15 @@ function local_paymentunlockassign_extend_moodle_assignment($assignid, $studenti
  * Create a Stripe checkout session via HTTP.
  * Returns ['url' => '...', 'session_id' => '...'] or throws on error.
  * @package local_paymentunlockassign
+ * @param int $studentid
+ * @param int $assignid
+ * @param int $courseid
+ * @param mixed $attemptnumber
+ * @param mixed $amount
+ * @param mixed $currency
+ * @param string $assignname
+ * @param string $successurl
+ * @param string $cancelurl
  */
 function local_paymentunlockassign_create_stripe_session(
     $studentid,
