@@ -288,7 +288,7 @@ function local_paymentunlockassign_has_pending_submission($assigninstance, $stud
  * local_paymentunlockassign_get_effective_dates() first and pass its result here.
  *
  * @param object        $dates     Effective dates object with duedate and cutoffdate fields.
- * @param stdClass|null $settings  The local_payunlock_settings record.
+ * @param stdClass|null $settings  The local_paymentunlockassign_settings record.
  * @return int  Unix timestamp of the effective lock date (0 if no date set).
  * @package local_paymentunlockassign
  */
@@ -457,7 +457,7 @@ function local_paymentunlockassign_should_show_paywall($access, $settings, $lock
  * due-date override that was created when the student paid to reopen,
  * so that Moodle's own UI immediately stops showing "Add Submission".
  *
- * @param int $assignid  local_payunlock_access.assignid (= course-module id).
+ * @param int $assignid  local_paymentunlockassign_access.assignid (= course-module id).
  * @param int $studentid User ID of the student.
  * @param \stdClass|null $access
  * @package local_paymentunlockassign
@@ -502,7 +502,7 @@ function local_paymentunlockassign_remove_moodle_override($assignid, $studentid,
  */
 function local_paymentunlockassign_get_or_create_access($studentid, $assignid) {
     global $DB;
-    $access = $DB->get_record('local_payunlock_access', ['studentid' => $studentid, 'assignid' => $assignid]);
+    $access = $DB->get_record('local_paymentunlockassign_access', ['studentid' => $studentid, 'assignid' => $assignid]);
     if (!$access) {
         $access = new stdClass();
         $access->studentid      = $studentid;
@@ -515,7 +515,7 @@ function local_paymentunlockassign_get_or_create_access($studentid, $assignid) {
         $access->lastlockedat   = null;
         $access->timecreated    = time();
         $access->timemodified   = time();
-        $access->id = $DB->insert_record('local_payunlock_access', $access);
+        $access->id = $DB->insert_record('local_paymentunlockassign_access', $access);
     }
     return $access;
 }
@@ -538,7 +538,7 @@ function local_paymentunlockassign_log_event($eventtype, $data = [], $studentid 
     $record->eventtype   = $eventtype;
     $record->eventdata   = json_encode($data);
     $record->timecreated = time();
-    $DB->insert_record('local_payunlock_audit', $record);
+    $DB->insert_record('local_paymentunlockassign_audit', $record);
 }
 
 /**

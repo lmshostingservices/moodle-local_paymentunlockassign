@@ -84,24 +84,28 @@ $string['payment_history'] = 'Payment History';
 $string['payment_required'] = 'Payment Required to Reopen';
 $string['payment_success'] = 'Payment successful! Your assignment has been unlocked. You can now submit your work.';
 $string['plugin_globally_disabled'] = 'Payment unlock is currently disabled by the site administrator.';
-$string['plugin_not_unlocked'] = 'This plugin requires an active AI Grader subscription. Please contact your administrator.';
+$string['plugin_not_unlocked'] = 'This plugin requires an active LMS Labs subscription. Please contact your administrator.';
 $string['plugindesc'] = 'Payment Unlock Assignment allows RTOs and training organisations to charge students a fee to reopen a closed or past-due assignment submission window — for example, when a student submits late and needs to pay a resubmission fee.
 
 Teachers configure a per-assignment fee schedule (Attempt 1 fee and Attempt 2 fee), a reopen duration in days, and the currency. When a student\'s submission window has closed, they see a payment button on the assignment page. Clicking it initiates a Stripe checkout session; on successful payment, the assignment is automatically reopened for the configured number of days and the student can submit immediately.
 
-Stripe webhook integration confirms payments in real time so reopening is instant. Administrators configure the Stripe secret key, webhook endpoint secret, default fees, currency, and reopen duration at the site level, with per-assignment overrides available. The plugin reads AI Grader API credentials from Central Config if installed.';
+Stripe webhook integration confirms payments in real time so reopening is instant. Administrators configure the Stripe secret key, webhook endpoint secret, default fees, currency, and reopen duration at the site level, with per-assignment overrides available. The plugin reads LMS Labs API credentials from Central Config if installed.';
 $string['pluginname'] = 'Payment Unlock Assignment';
-$string['privacy:metadata:local_payunlock_access'] = 'Stores student assignment access status and attempt information.';
-$string['privacy:metadata:local_payunlock_audit'] = 'Stores audit log events related to student assignment access.';
-$string['privacy:metadata:local_payunlock_payments'] = 'Stores payment records for late submission unlock fees.';
+$string['privacy:metadata:local_paymentunlockassign_access'] = 'Stores student assignment access status and attempt information.';
+$string['privacy:metadata:local_paymentunlockassign_audit'] = 'Stores audit log events related to student assignment access.';
+$string['privacy:metadata:local_paymentunlockassign_payments'] = 'Stores payment records for late submission unlock fees.';
+$string['privacy:metadata:stripe'] = 'When a student pays to reopen an assignment, a Stripe Checkout session is created. Stripe processes the payment; the student enters their payment details on Stripe, not on this site.';
+$string['privacy:metadata:stripe:assignid'] = 'The assignment being reopened, sent as payment metadata.';
+$string['privacy:metadata:stripe:courseid'] = 'The course of the assignment, sent as payment metadata.';
+$string['privacy:metadata:stripe:studentid'] = 'The Moodle user ID of the student paying, sent as payment metadata.';
 $string['reopen_assignment'] = 'Reopen Assignment';
 $string['reopen_days'] = 'Reopen Days';
 $string['reopen_expires'] = 'Your access expires: {$a}';
 $string['return_to_assignment'] = 'Return to Assignment';
 $string['save'] = 'Save Settings';
 $string['saved'] = 'Settings saved.';
-$string['settings_apikey'] = 'AI Grader API Key';
-$string['settings_apikey_desc'] = 'Your AI Grader API Key (used if Central Config is not installed).';
+$string['settings_apikey'] = 'LMS Labs API key';
+$string['settings_apikey_desc'] = 'Your LMS Labs API key (used if Central Config is not installed).';
 $string['settings_attempt1_fee'] = 'Default Attempt 1 Fee';
 $string['settings_attempt1_fee_desc'] = 'Default fee in dollars for the first late-submission reopen attempt.';
 $string['settings_attempt2_fee'] = 'Default Attempt 2 Fee';
@@ -117,8 +121,8 @@ $string['settings_notify_email'] = 'Notification From Email';
 $string['settings_notify_email_desc'] = 'Email address used as the sender for student reminder emails.';
 $string['settings_reopen_days'] = 'Default Reopen Duration (Days)';
 $string['settings_reopen_days_desc'] = 'How many days the assignment is reopened after a successful payment.';
-$string['settings_siteid'] = 'AI Grader Site ID';
-$string['settings_siteid_desc'] = 'Your AI Grader Site ID (used if Central Config is not installed).';
+$string['settings_siteid'] = 'LMS Labs Site ID';
+$string['settings_siteid_desc'] = 'Your LMS Labs Site ID (used if Central Config is not installed).';
 $string['settings_stripe_secret'] = 'Stripe Secret Key';
 $string['settings_stripe_secret_desc'] = 'Your Stripe secret key (sk_live_... or sk_test_...).';
 $string['settings_stripe_webhook_secret'] = 'Stripe Webhook Secret';

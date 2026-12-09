@@ -3,6 +3,15 @@
 All notable changes to Payment Unlock Assignment (`local_paymentunlockassign`) are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v1.2.10] - 2026-12-09
+
+### Changed
+- Database tables now use the full plugin name (`local_paymentunlockassign_*` instead of `local_payunlock_*`), as Moodle's plugin checks require. Upgrading renames the existing tables in place, so all settings, payments, access records and the audit log are kept.
+- Settings and messages now say LMS Labs instead of the old AI Grader name.
+
+### Fixed
+- The privacy provider now declares the payment metadata (student, assignment and course IDs) sent to Stripe when a student pays to reopen an assignment.
+
 ## [v1.2.9] - 2026-12-07
 
 ### Changed

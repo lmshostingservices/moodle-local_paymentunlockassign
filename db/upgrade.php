@@ -29,6 +29,8 @@
  * @return bool
  */
 function xmldb_local_paymentunlockassign_upgrade($oldversion) {
+    global $DB;
+
     if ($oldversion < 2026072300) {
         upgrade_plugin_savepoint(true, 2026072300, 'local', 'paymentunlockassign');
     }
@@ -37,6 +39,17 @@ function xmldb_local_paymentunlockassign_upgrade($oldversion) {
     }
     if ($oldversion < 2026110200) {
         upgrade_plugin_savepoint(true, 2026110200, 'local', 'paymentunlockassign');
+    }
+    if ($oldversion < 2026120900) {
+        // Rename tables to the full frankenstyle prefix (Moodle plugin checks require it).
+        $dbman = $DB->get_manager();
+        foreach (['settings', 'access', 'payments', 'overrides', 'audit'] as $suffix) {
+            $old = new xmldb_table('local_payunlock_' . $suffix);
+            if ($dbman->table_exists($old) && !$dbman->table_exists('local_paymentunlockassign_' . $suffix)) {
+                $dbman->rename_table($old, 'local_paymentunlockassign_' . $suffix);
+            }
+        }
+        upgrade_plugin_savepoint(true, 2026120900, 'local', 'paymentunlockassign');
     }
     return true;
 }

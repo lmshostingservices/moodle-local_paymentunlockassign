@@ -102,7 +102,7 @@ if (!$studentid || !$assignid || !$stripesessionid) {
 }
 
 // Find the pending payment record.
-$payment = $DB->get_record('local_payunlock_payments', ['stripesessionid' => $stripesessionid]);
+$payment = $DB->get_record('local_paymentunlockassign_payments', ['stripesessionid' => $stripesessionid]);
 if (!$payment) {
     http_response_code(200);
     echo json_encode(['warning' => 'Payment record not found, ignoring']);
@@ -121,10 +121,10 @@ $payment->stripepaymentintentid = $session['payment_intent'] ?? '';
 $payment->receipturl         = null; // Checkout session URL is not a receipt.
 $payment->invoicereference   = 'INV-' . date('Ymd') . '-' . str_pad((string)$payment->id, 6, '0', STR_PAD_LEFT);
 $payment->timepaid           = time();
-$DB->update_record('local_payunlock_payments', $payment);
+$DB->update_record('local_paymentunlockassign_payments', $payment);
 
 // Get assignment settings for reopen_days.
-$settings = $DB->get_record('local_payunlock_settings', ['assignid' => $assignid]);
+$settings = $DB->get_record('local_paymentunlockassign_settings', ['assignid' => $assignid]);
 $reopendays = $settings ? (int)$settings->reopendays : (int)(get_config('local_paymentunlockassign', 'reopen_days') ?: 7);
 
 $unlockexpiry = time() + ($reopendays * DAYSECS);
@@ -136,7 +136,7 @@ $access->currentattempt  = $attemptnumber;
 $access->unlockexpiry    = $unlockexpiry;
 $access->approvalgranted = 0;
 $access->timemodified    = time();
-$DB->update_record('local_payunlock_access', $access);
+$DB->update_record('local_paymentunlockassign_access', $access);
 
 // Extend Moodle assignment due date for this student.
 local_paymentunlockassign_extend_moodle_assignment($assignid, $studentid, $unlockexpiry);
