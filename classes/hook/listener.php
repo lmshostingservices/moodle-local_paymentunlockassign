@@ -70,7 +70,7 @@ class listener {
             return;
         }
 
-        $settings = $DB->get_record('local_payunlock_settings', ['assignid' => $cmid]);
+        $settings = $DB->get_record('local_paymentunlockassign_settings', ['assignid' => $cmid]);
         if (!$settings || !$settings->enabled) {
             return;
         }
@@ -177,7 +177,7 @@ class listener {
         }
 
         // Plugin must be enabled for this specific assignment.
-        $settings = $DB->get_record('local_payunlock_settings', [
+        $settings = $DB->get_record('local_paymentunlockassign_settings', [
             'assignid' => $cm->id,
             'enabled'  => 1,
         ]);

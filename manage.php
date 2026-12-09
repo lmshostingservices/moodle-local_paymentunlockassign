@@ -100,13 +100,13 @@ if ($action === 'save' && confirm_sesskey()) {
     $rec->currency        = optional_param('currency', 'AUD', PARAM_TEXT);
     $rec->timemodified    = time();
 
-    $existing = $DB->get_record('local_payunlock_settings', ['assignid' => $rec->assignid]);
+    $existing = $DB->get_record('local_paymentunlockassign_settings', ['assignid' => $rec->assignid]);
     if ($existing) {
         $rec->id = $existing->id;
-        $DB->update_record('local_payunlock_settings', $rec);
+        $DB->update_record('local_paymentunlockassign_settings', $rec);
     } else {
         $rec->timecreated = time();
-        $DB->insert_record('local_payunlock_settings', $rec);
+        $DB->insert_record('local_paymentunlockassign_settings', $rec);
     }
 
     redirect(
@@ -126,7 +126,7 @@ if ($action === 'override' && confirm_sesskey()) {
     $extradays    = optional_param('extra_days', 7, PARAM_INT);
 
     $access = local_paymentunlockassign_get_or_create_access($studentid, $assignidov);
-    $settingsov = $DB->get_record('local_payunlock_settings', ['assignid' => $assignidov]);
+    $settingsov = $DB->get_record('local_paymentunlockassign_settings', ['assignid' => $assignidov]);
     $reopendays = $settingsov ? (int)$settingsov->reopendays : 7;
 
     switch ($overridetype) {
@@ -135,7 +135,7 @@ if ($action === 'override' && confirm_sesskey()) {
             $access->status        = 'reopened';
             $access->unlockexpiry  = $expiry;
             $access->timemodified  = time();
-            $DB->update_record('local_payunlock_access', $access);
+            $DB->update_record('local_paymentunlockassign_access', $access);
             local_paymentunlockassign_extend_moodle_assignment($assignidov, $studentid, $expiry);
             local_paymentunlockassign_log_event('ADMIN_REOPEN_OVERRIDE', ['reason' => $reason], $studentid, $assignidov);
             break;
@@ -144,7 +144,7 @@ if ($action === 'override' && confirm_sesskey()) {
             $newexpiry = ($access->unlockexpiry ?: time()) + ($extradays * DAYSECS);
             $access->unlockexpiry  = $newexpiry;
             $access->timemodified  = time();
-            $DB->update_record('local_payunlock_access', $access);
+            $DB->update_record('local_paymentunlockassign_access', $access);
             local_paymentunlockassign_extend_moodle_assignment($assignidov, $studentid, $newexpiry);
             local_paymentunlockassign_log_event(
                 'ADMIN_EXTEND_OVERRIDE',
@@ -159,7 +159,7 @@ if ($action === 'override' && confirm_sesskey()) {
             $access->status       = 'locked';
             $access->lastlockedat = time();
             $access->timemodified = time();
-            $DB->update_record('local_payunlock_access', $access);
+            $DB->update_record('local_paymentunlockassign_access', $access);
             // BUG-LOCK-INSTANT fix: remove the student's Moodle assign_override so
             // Moodle's own UI immediately stops showing "Add Submission". Without this,
             // the override created when the student paid keeps a future duedate active
@@ -182,7 +182,7 @@ if ($action === 'override' && confirm_sesskey()) {
             $access->status          = 'reopened';
             $access->unlockexpiry    = $expiry;
             $access->timemodified    = time();
-            $DB->update_record('local_payunlock_access', $access);
+            $DB->update_record('local_paymentunlockassign_access', $access);
             local_paymentunlockassign_extend_moodle_assignment($assignidov, $studentid, $expiry);
             local_paymentunlockassign_log_event('ADMIN_APPROVE_OVERRIDE', ['reason' => $reason], $studentid, $assignidov);
             break;
@@ -197,7 +197,7 @@ if ($action === 'override' && confirm_sesskey()) {
     $ovrecord->reason       = $reason;
     $ovrecord->newexpiry    = $access->unlockexpiry ?? null;
     $ovrecord->timecreated  = time();
-    $DB->insert_record('local_payunlock_overrides', $ovrecord);
+    $DB->insert_record('local_paymentunlockassign_overrides', $ovrecord);
 
     redirect(
         new moodle_url('/local/paymentunlockassign/manage.php', ['tab' => 'access']),
@@ -243,7 +243,7 @@ if ($tab === 'assignments') {
     if ($editassign) {
         $cm = get_coursemodule_from_id('assign', $editassign, 0, false, MUST_EXIST);
         $assignrec = $DB->get_record('assign', ['id' => $cm->instance], '*', MUST_EXIST);
-        $settings = $DB->get_record('local_payunlock_settings', ['assignid' => $editassign]);
+        $settings = $DB->get_record('local_paymentunlockassign_settings', ['assignid' => $editassign]);
         $defcurr = get_config('local_paymentunlockassign', 'currency') ?: 'AUD';
         $defdays = get_config('local_paymentunlockassign', 'reopen_days') ?: 7;
         $deffee1 = get_config('local_paymentunlockassign', 'attempt1_fee') ?: 75;
@@ -381,7 +381,7 @@ JSCODE;
                 . '<th>' . get_string('actions', 'local_paymentunlockassign') . '</th></tr></thead>';
             echo '<tbody>';
             foreach ($assignments as $a) {
-                $s = $DB->get_record('local_payunlock_settings', ['assignid' => $a->cmid]);
+                $s = $DB->get_record('local_paymentunlockassign_settings', ['assignid' => $a->cmid]);
                 $editurl = new moodle_url(
                     '/local/paymentunlockassign/manage.php',
                     ['tab' => 'assignments', 'assignid' => $a->cmid]
@@ -406,7 +406,7 @@ JSCODE;
 // Student access tab.
 if ($tab === 'access') {
     $sql = 'SELECT pua.*, u.firstname, u.lastname, u.email, a.name AS assignname, c.fullname AS coursename, cm.id AS cmid
-            FROM {local_payunlock_access} pua
+            FROM {local_paymentunlockassign_access} pua
             JOIN {user} u ON u.id = pua.studentid
             JOIN {course_modules} cm ON cm.id = pua.assignid
             JOIN {assign} a ON a.id = cm.instance
@@ -480,7 +480,7 @@ if ($tab === 'access') {
 // Payments tab.
 if ($tab === 'payments') {
     $sql = 'SELECT pup.*, u.firstname, u.lastname, a.name AS assignname, c.fullname AS coursename
-            FROM {local_payunlock_payments} pup
+            FROM {local_paymentunlockassign_payments} pup
             JOIN {user} u ON u.id = pup.studentid
             JOIN {course_modules} cm ON cm.id = pup.assignid
             JOIN {assign} a ON a.id = cm.instance
@@ -491,7 +491,7 @@ if ($tab === 'payments') {
 
     // Revenue totals by currency.
     $revenuesql = 'SELECT currency, SUM(amount) AS total, COUNT(*) AS cnt
-                    FROM {local_payunlock_payments}
+                    FROM {local_paymentunlockassign_payments}
                     WHERE status = :status
                     GROUP BY currency';
     $revenue = $DB->get_records_sql($revenuesql, ['status' => 'success']);
@@ -540,7 +540,7 @@ if ($tab === 'payments') {
 
 // Audit log tab.
 if ($tab === 'audit') {
-    $auditrecords = $DB->get_records('local_payunlock_audit', null, 'timecreated DESC', '*', 0, 100);
+    $auditrecords = $DB->get_records('local_paymentunlockassign_audit', null, 'timecreated DESC', '*', 0, 100);
 
     echo '<div class="payunlock-card">';
     echo '<h3>' . get_string('tab_audit', 'local_paymentunlockassign') . '</h3>';

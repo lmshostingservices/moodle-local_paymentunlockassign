@@ -37,7 +37,7 @@ if ($hassiteconfig) {
         'local_paymentunlockassign/heading',
         get_string('settings_heading', 'local_paymentunlockassign'),
         '<div class="alert alert-info">' .
-        'If <strong>AI Grader Central Config</strong> (<code>local_aiconfig</code>) is installed, the Site ID and API Key ' .
+        'If <strong>Central Config</strong> (<code>local_aiconfig</code>) is installed, the Site ID and API Key ' .
         'from Central Config will be used automatically. The fields below are only required if Central Config is not installed.' .
         '</div>'
     ));

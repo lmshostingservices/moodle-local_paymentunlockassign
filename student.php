@@ -64,7 +64,7 @@ require_capability('mod/assign:submit', $context);
 $assignrecord = $DB->get_record('assign', ['id' => $cm->instance], '*', MUST_EXIST);
 
 // Get plugin settings for this assignment.
-$settings = $DB->get_record('local_payunlock_settings', ['assignid' => $assignid]);
+$settings = $DB->get_record('local_paymentunlockassign_settings', ['assignid' => $assignid]);
 
 // Redirect if plugin not enabled for this assignment.
 if (!$settings || !$settings->enabled) {
@@ -172,7 +172,7 @@ if ($action === 'checkout' && confirm_sesskey()) {
         $paymentrecord->stripesessionid = $striperesult['session_id'];
         $paymentrecord->status          = 'pending';
         $paymentrecord->timecreated     = time();
-        $DB->insert_record('local_payunlock_payments', $paymentrecord);
+        $DB->insert_record('local_paymentunlockassign_payments', $paymentrecord);
 
         local_paymentunlockassign_log_event(
             'CHECKOUT_SESSION_CREATED',
@@ -202,7 +202,7 @@ $PAGE->set_heading($course->fullname);
 $PAGE->requires->css('/local/paymentunlockassign/styles.css');
 
 // Payment history for this student/assignment.
-$paymentrecords = $DB->get_records('local_payunlock_payments', [
+$paymentrecords = $DB->get_records('local_paymentunlockassign_payments', [
     'studentid' => $USER->id,
     'assignid'  => $assignid,
     'status'    => 'success',

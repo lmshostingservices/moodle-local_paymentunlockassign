@@ -4,7 +4,7 @@
     xsi:noNamespaceSchemaLocation="../../../lib/xmldb/xmldb.xsd">
   <TABLES>
 
-    <TABLE NAME="local_payunlock_settings" COMMENT="Per-assignment payment unlock configuration">
+    <TABLE NAME="local_paymentunlockassign_settings" COMMENT="Per-assignment payment unlock configuration">
       <FIELDS>
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
         <FIELD NAME="assignid" TYPE="int" LENGTH="10" NOTNULL="true"/>
@@ -27,7 +27,7 @@
       </KEYS>
     </TABLE>
 
-    <TABLE NAME="local_payunlock_access" COMMENT="Per-student per-assignment access records">
+    <TABLE NAME="local_paymentunlockassign_access" COMMENT="Per-student per-assignment access records">
       <FIELDS>
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
         <FIELD NAME="studentid" TYPE="int" LENGTH="10" NOTNULL="true"/>
@@ -51,7 +51,7 @@
       </INDEXES>
     </TABLE>
 
-    <TABLE NAME="local_payunlock_payments" COMMENT="Payment records for unlock fees">
+    <TABLE NAME="local_paymentunlockassign_payments" COMMENT="Payment records for unlock fees">
       <FIELDS>
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
         <FIELD NAME="studentid" TYPE="int" LENGTH="10" NOTNULL="true"/>
@@ -77,7 +77,7 @@
       </INDEXES>
     </TABLE>
 
-    <TABLE NAME="local_payunlock_overrides" COMMENT="Admin manual overrides">
+    <TABLE NAME="local_paymentunlockassign_overrides" COMMENT="Admin manual overrides">
       <FIELDS>
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
         <FIELD NAME="studentid" TYPE="int" LENGTH="10" NOTNULL="true"/>
@@ -93,7 +93,7 @@
       </KEYS>
     </TABLE>
 
-    <TABLE NAME="local_payunlock_audit" COMMENT="Audit log for all access events">
+    <TABLE NAME="local_paymentunlockassign_audit" COMMENT="Audit log for all access events">
       <FIELDS>
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
         <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="false"/>

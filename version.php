@@ -129,7 +129,7 @@
  *           'locked' state. Also suppresses the before_http_headers redirect
  *           for passing students. Uses Moodle grade_grades + grade_items to
  *           compare finalgrade against gradepass threshold.
- *           DB: two new columns on local_payunlock_settings —
+ *           DB: two new columns on local_paymentunlockassign_settings —
  *           lockdatesource CHAR(20) DEFAULT 'cutoffdate' and
  *           hidepassing INT(1) DEFAULT 1.
  *
@@ -167,15 +167,15 @@
  *           4.0–4.5 theme variants.
  *
  * @package    local_paymentunlockassign
- * @copyright  2026 EssayGraderAI
+ * @copyright  2026 LMS Labs
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_paymentunlockassign';
-$plugin->version   = 2026120700;
-$plugin->release   = '1.2.9';
+$plugin->version   = 2026120900;
+$plugin->release   = '1.2.10';
 $plugin->requires  = 2024042200; // Moodle 4.4+: output hooks used in db/hooks.php.
 $plugin->supported = [404, 503];
 $plugin->maturity  = MATURITY_STABLE;

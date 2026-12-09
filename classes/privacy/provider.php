@@ -45,41 +45,47 @@ class provider implements
      */
     public static function get_metadata(collection $collection): collection {
         $collection->add_database_table(
-            'local_payunlock_access',
+            'local_paymentunlockassign_access',
             [
-                'studentid'      => 'privacy:metadata:local_payunlock_access',
-                'assignid'       => 'privacy:metadata:local_payunlock_access',
-                'status'         => 'privacy:metadata:local_payunlock_access',
-                'currentattempt' => 'privacy:metadata:local_payunlock_access',
-                'unlockexpiry'   => 'privacy:metadata:local_payunlock_access',
+                'studentid'      => 'privacy:metadata:local_paymentunlockassign_access',
+                'assignid'       => 'privacy:metadata:local_paymentunlockassign_access',
+                'status'         => 'privacy:metadata:local_paymentunlockassign_access',
+                'currentattempt' => 'privacy:metadata:local_paymentunlockassign_access',
+                'unlockexpiry'   => 'privacy:metadata:local_paymentunlockassign_access',
             ],
-            'privacy:metadata:local_payunlock_access'
+            'privacy:metadata:local_paymentunlockassign_access'
         );
 
         $collection->add_database_table(
-            'local_payunlock_payments',
+            'local_paymentunlockassign_payments',
             [
-                'studentid'       => 'privacy:metadata:local_payunlock_payments',
-                'assignid'        => 'privacy:metadata:local_payunlock_payments',
-                'amount'          => 'privacy:metadata:local_payunlock_payments',
-                'currency'        => 'privacy:metadata:local_payunlock_payments',
-                'stripesessionid' => 'privacy:metadata:local_payunlock_payments',
-                'status'          => 'privacy:metadata:local_payunlock_payments',
+                'studentid'       => 'privacy:metadata:local_paymentunlockassign_payments',
+                'assignid'        => 'privacy:metadata:local_paymentunlockassign_payments',
+                'amount'          => 'privacy:metadata:local_paymentunlockassign_payments',
+                'currency'        => 'privacy:metadata:local_paymentunlockassign_payments',
+                'stripesessionid' => 'privacy:metadata:local_paymentunlockassign_payments',
+                'status'          => 'privacy:metadata:local_paymentunlockassign_payments',
             ],
-            'privacy:metadata:local_payunlock_payments'
+            'privacy:metadata:local_paymentunlockassign_payments'
         );
 
         $collection->add_database_table(
-            'local_payunlock_audit',
+            'local_paymentunlockassign_audit',
             [
-                'studentid'   => 'privacy:metadata:local_payunlock_audit',
-                'assignid'    => 'privacy:metadata:local_payunlock_audit',
-                'eventtype'   => 'privacy:metadata:local_payunlock_audit',
-                'eventdata'   => 'privacy:metadata:local_payunlock_audit',
-                'timecreated' => 'privacy:metadata:local_payunlock_audit',
+                'studentid'   => 'privacy:metadata:local_paymentunlockassign_audit',
+                'assignid'    => 'privacy:metadata:local_paymentunlockassign_audit',
+                'eventtype'   => 'privacy:metadata:local_paymentunlockassign_audit',
+                'eventdata'   => 'privacy:metadata:local_paymentunlockassign_audit',
+                'timecreated' => 'privacy:metadata:local_paymentunlockassign_audit',
             ],
-            'privacy:metadata:local_payunlock_audit'
+            'privacy:metadata:local_paymentunlockassign_audit'
         );
+
+        $collection->add_external_location_link('stripe', [
+            'studentid' => 'privacy:metadata:stripe:studentid',
+            'assignid' => 'privacy:metadata:stripe:assignid',
+            'courseid' => 'privacy:metadata:stripe:courseid',
+        ], 'privacy:metadata:stripe');
 
         return $collection;
     }
@@ -106,7 +112,7 @@ class provider implements
         if (!$context instanceof \context_system) {
             return;
         }
-        $userlist->add_from_sql('studentid', 'SELECT DISTINCT studentid FROM {local_payunlock_access}', []);
+        $userlist->add_from_sql('studentid', 'SELECT DISTINCT studentid FROM {local_paymentunlockassign_access}', []);
     }
 
     /**
@@ -118,19 +124,19 @@ class provider implements
         global $DB;
         $userid = $contextlist->get_user()->id;
 
-        $access = $DB->get_records('local_payunlock_access', ['studentid' => $userid]);
+        $access = $DB->get_records('local_paymentunlockassign_access', ['studentid' => $userid]);
         if ($access) {
             \core_privacy\local\request\writer::with_context(\context_system::instance())
                 ->export_data(['paymentunlockassign', 'access'], (object)['records' => array_values($access)]);
         }
 
-        $payments = $DB->get_records('local_payunlock_payments', ['studentid' => $userid]);
+        $payments = $DB->get_records('local_paymentunlockassign_payments', ['studentid' => $userid]);
         if ($payments) {
             \core_privacy\local\request\writer::with_context(\context_system::instance())
                 ->export_data(['paymentunlockassign', 'payments'], (object)['records' => array_values($payments)]);
         }
 
-        $audit = $DB->get_records('local_payunlock_audit', ['studentid' => $userid]);
+        $audit = $DB->get_records('local_paymentunlockassign_audit', ['studentid' => $userid]);
         if ($audit) {
             \core_privacy\local\request\writer::with_context(\context_system::instance())
                 ->export_data(['paymentunlockassign', 'audit'], (object)['records' => array_values($audit)]);
@@ -147,9 +153,9 @@ class provider implements
         if (!$context instanceof \context_system) {
             return;
         }
-        $DB->delete_records('local_payunlock_access');
-        $DB->delete_records('local_payunlock_payments');
-        $DB->delete_records('local_payunlock_audit');
+        $DB->delete_records('local_paymentunlockassign_access');
+        $DB->delete_records('local_paymentunlockassign_payments');
+        $DB->delete_records('local_paymentunlockassign_audit');
     }
 
     /**
@@ -160,9 +166,9 @@ class provider implements
     public static function delete_data_for_user(approved_contextlist $contextlist): void {
         global $DB;
         $userid = $contextlist->get_user()->id;
-        $DB->delete_records('local_payunlock_access', ['studentid' => $userid]);
-        $DB->delete_records('local_payunlock_payments', ['studentid' => $userid]);
-        $DB->delete_records('local_payunlock_audit', ['studentid' => $userid]);
+        $DB->delete_records('local_paymentunlockassign_access', ['studentid' => $userid]);
+        $DB->delete_records('local_paymentunlockassign_payments', ['studentid' => $userid]);
+        $DB->delete_records('local_paymentunlockassign_audit', ['studentid' => $userid]);
     }
 
     /**
@@ -177,8 +183,8 @@ class provider implements
             return;
         }
         [$insql, $inparams] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED);
-        $DB->delete_records_select('local_payunlock_access', "studentid $insql", $inparams);
-        $DB->delete_records_select('local_payunlock_payments', "studentid $insql", $inparams);
-        $DB->delete_records_select('local_payunlock_audit', "studentid $insql", $inparams);
+        $DB->delete_records_select('local_paymentunlockassign_access', "studentid $insql", $inparams);
+        $DB->delete_records_select('local_paymentunlockassign_payments', "studentid $insql", $inparams);
+        $DB->delete_records_select('local_paymentunlockassign_audit', "studentid $insql", $inparams);
     }
 }
