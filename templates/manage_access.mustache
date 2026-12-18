@@ -1,0 +1,69 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_paymentunlockassign/manage_access
+
+    Student access records with the administrator override actions.
+
+    Example context (json):
+    {
+        "hasrows": true,
+        "rows": [{"fullname": "Sam Student", "email": "sam@example.com", "assignname": "Assessment 1",
+            "coursename": "BSBLDR811", "statusclass": "danger", "status": "locked", "attempt": 1,
+            "expiry": "-", "approved": false,
+            "actions": [{"url": "https://example.com/local/paymentunlockassign/manage.php", "label": "Lock Immediately",
+                "confirm": "Lock this assignment for Sam Student now?", "danger": true}]}]
+    }
+}}
+<div class="payunlock-card">
+    <h3>{{#str}} tab_access, local_paymentunlockassign {{/str}}</h3>
+    {{^hasrows}}<p>{{#str}} noaccess, local_paymentunlockassign {{/str}}</p>{{/hasrows}}
+    {{#hasrows}}
+    <table class="table payunlock-access-table">
+        <thead>
+            <tr>
+                <th scope="col">{{#str}} student, local_paymentunlockassign {{/str}}</th>
+                <th scope="col">{{#str}} assignment, local_paymentunlockassign {{/str}}</th>
+                <th scope="col">{{#str}} course {{/str}}</th>
+                <th scope="col">{{#str}} status, local_paymentunlockassign {{/str}}</th>
+                <th scope="col">{{#str}} current_attempt, local_paymentunlockassign {{/str}}</th>
+                <th scope="col">{{#str}} unlock_expiry, local_paymentunlockassign {{/str}}</th>
+                <th scope="col">{{#str}} approval_granted, local_paymentunlockassign {{/str}}</th>
+                <th scope="col">{{#str}} override, local_paymentunlockassign {{/str}}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{#rows}}
+            <tr>
+                <td>{{fullname}}<br><small>{{email}}</small></td>
+                <td>{{assignname}}</td>
+                <td>{{coursename}}</td>
+                <td><span class="badge bg-{{statusclass}} badge-{{statusclass}}">{{status}}</span></td>
+                <td>{{attempt}}</td>
+                <td>{{expiry}}</td>
+                <td>{{#approved}}<span class="badge bg-success badge-success">{{#str}} yes {{/str}}</span>{{/approved}}{{^approved}}<span class="badge bg-secondary badge-secondary">{{#str}} no {{/str}}</span>{{/approved}}</td>
+                <td>
+                    {{#actions}}
+                    <a href="{{url}}" class="btn btn-sm {{#danger}}btn-danger{{/danger}}{{^danger}}btn-secondary{{/danger}} payunlock-ov-btn" data-payunlock-confirm="{{confirm}}">{{label}}</a>
+                    {{/actions}}
+                </td>
+            </tr>
+            {{/rows}}
+        </tbody>
+    </table>
+    {{/hasrows}}
+</div>

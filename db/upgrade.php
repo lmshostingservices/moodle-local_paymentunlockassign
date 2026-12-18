@@ -51,5 +51,15 @@ function xmldb_local_paymentunlockassign_upgrade($oldversion) {
         }
         upgrade_plugin_savepoint(true, 2026120900, 'local', 'paymentunlockassign');
     }
+    if ($oldversion < 2026121800) {
+        // Track which "Prevent submission changes" flags this plugin set, so only those are released.
+        $dbman = $DB->get_manager();
+        $table = new xmldb_table('local_paymentunlockassign_access');
+        $field = new xmldb_field('moodlelock', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0', 'lastlockedat');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        upgrade_plugin_savepoint(true, 2026121800, 'local', 'paymentunlockassign');
+    }
     return true;
 }

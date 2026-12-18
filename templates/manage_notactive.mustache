@@ -1,0 +1,48 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_paymentunlockassign/manage_notactive
+
+    Shown on the Manage page while the plugin is not activated on this site.
+
+    Example context (json):
+    {
+        "missingcreds": true,
+        "settingsurl": "https://example.com/admin/settings.php?section=local_paymentunlockassign",
+        "docsurl": "https://lms-labs.com/docs/payment-unlock-assignment"
+    }
+}}
+<div class="alert alert-danger payunlock-notactive" role="alert">
+    <h4 class="alert-heading"><strong>{{#str}} notactive_heading, local_paymentunlockassign {{/str}}</strong></h4>
+    <hr>
+    <p>{{#str}} notactive_intro, local_paymentunlockassign {{/str}}</p>
+    <ol>
+        <li>
+            {{#missingcreds}}<strong>{{#str}} notactive_creds_missing, local_paymentunlockassign {{/str}}</strong>
+                {{#str}} notactive_creds_missing_desc, local_paymentunlockassign {{/str}}{{/missingcreds}}
+            {{^missingcreds}}<strong>{{#str}} notactive_creds_ok, local_paymentunlockassign {{/str}}</strong>
+                {{#str}} notactive_creds_ok_desc, local_paymentunlockassign {{/str}}{{/missingcreds}}
+            <a href="{{settingsurl}}">{{#str}} notactive_settings_link, local_paymentunlockassign {{/str}}</a>
+        </li>
+        <li>
+            <strong>{{#str}} notactive_unlock, local_paymentunlockassign {{/str}}</strong>
+            {{#str}} notactive_unlock_desc, local_paymentunlockassign {{/str}}
+            <a href="{{docsurl}}" target="_blank" rel="noopener">{{#str}} notactive_docs_link, local_paymentunlockassign {{/str}}</a>
+        </li>
+    </ol>
+    <p class="mb-0 text-muted small">{{#str}} notactive_footer, local_paymentunlockassign {{/str}}</p>
+</div>

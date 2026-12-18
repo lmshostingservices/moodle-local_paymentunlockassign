@@ -199,7 +199,6 @@ $PAGE->set_pagelayout('incourse');
 $PAGE->set_url('/local/paymentunlockassign/student.php', ['assignid' => $assignid, 'courseid' => $courseid]);
 $PAGE->set_title(get_string('student_page_title', 'local_paymentunlockassign'));
 $PAGE->set_heading($course->fullname);
-$PAGE->requires->css('/local/paymentunlockassign/styles.css');
 
 // Payment history for this student/assignment.
 $paymentrecords = $DB->get_records('local_paymentunlockassign_payments', [
@@ -208,136 +207,77 @@ $paymentrecords = $DB->get_records('local_paymentunlockassign_payments', [
     'status'    => 'success',
 ], 'timepaid DESC');
 
-// Next attempt info.
-$nextattempt = $access->currentattempt + 1;
-if ($nextattempt === 1) {
-    $nextfee = (float)$settings->attempt1fee;
-} else {
-    $nextfee = (float)$settings->attempt2fee;
-}
-$currency = $settings->currency ?: 'AUD';
-
-echo $OUTPUT->header();
-echo '<div class="payunlock-container">';
-
-// Assignment header.
-echo '<div class="payunlock-card payunlock-header-card">';
-echo '<h2>' . format_string($assignrecord->name) . '</h2>';
-echo '<p class="payunlock-course">' . format_string($course->fullname) . '</p>';
-echo '</div>';
-
-// Status notification from Stripe redirect.
+$notifications = [];
 if ($payment === 'success') {
-    echo $OUTPUT->notification(get_string('payment_success', 'local_paymentunlockassign'), 'success');
+    $notifications[] = $OUTPUT->notification(get_string('payment_success', 'local_paymentunlockassign'), 'success');
     // Refresh access after successful payment.
     $access = local_paymentunlockassign_get_or_create_access($USER->id, $assignid);
     $status = local_paymentunlockassign_derive_status($access, $lockdate, $now);
 } else if ($payment === 'cancelled') {
-    echo $OUTPUT->notification(get_string('payment_cancelled', 'local_paymentunlockassign'), 'warning');
+    $notifications[] = $OUTPUT->notification(get_string('payment_cancelled', 'local_paymentunlockassign'), 'warning');
 }
 
-// Current Status card.
-echo '<div class="payunlock-card">';
-echo '<h3>' . get_string('assignment_status', 'local_paymentunlockassign') . '</h3>';
+// Keep Moodle's own submission lock in step with what this page shows.
+local_paymentunlockassign_sync_submission_lock($cm->id, (int)$USER->id, $settings);
+
+// Next attempt info.
+$nextattempt = $access->currentattempt + 1;
+$nextfee = ($nextattempt === 1) ? (float)$settings->attempt1fee : (float)$settings->attempt2fee;
+$currency = $settings->currency ?: 'AUD';
 
 $statuslabels = [
-    'available'  => ['class' => 'success', 'label' => get_string('status_available', 'local_paymentunlockassign')],
-    'reopened'   => ['class' => 'info', 'label' => get_string('status_reopened', 'local_paymentunlockassign')],
-    'submitted'  => ['class' => 'success', 'label' => get_string('status_submitted', 'local_paymentunlockassign')],
-    'locked'     => ['class' => 'danger', 'label' => get_string('status_locked', 'local_paymentunlockassign')],
+    'available'  => 'success',
+    'reopened'   => 'info',
+    'submitted'  => 'success',
+    'locked'     => 'danger',
 ];
-$sl = $statuslabels[$status] ?? ['class' => 'secondary', 'label' => ucfirst($status)];
-echo '<p><strong>' . get_string('status', 'local_paymentunlockassign') . ':</strong> '
-    . '<span class="badge badge-' . $sl['class'] . ' payunlock-status-badge">' . $sl['label'] . '</span></p>';
+$known = array_key_exists($status, $statuslabels);
 
-if ($status === 'reopened' && $access->unlockexpiry) {
-    echo '<p>' . get_string('reopen_expires', 'local_paymentunlockassign', userdate($access->unlockexpiry)) . '</p>';
+$payblocked = $nextattempt >= 3 && $settings->attempt3mode === 'blocked';
+$payapproval = $nextattempt >= 3 && $settings->attempt3mode === 'approval' && !$access->approvalgranted;
+
+$history = [];
+foreach ($paymentrecords as $pr) {
+    $history[] = [
+        'attempt' => (int)$pr->attemptnumber,
+        'amount'  => local_paymentunlockassign_format_fee($pr->currency, $pr->amount),
+        'paidat'  => $pr->timepaid ? userdate($pr->timepaid) : '-',
+    ];
 }
 
-echo '<p><strong>' . get_string('current_attempt', 'local_paymentunlockassign') . ':</strong> '
-    . (int)$access->currentattempt . '</p>';
+$templatedata = [
+    'notifications' => implode('', $notifications),
+    'assignname'    => format_string($assignrecord->name, true, ['context' => $context]),
+    'coursename'    => format_string($course->fullname, true, ['context' => context_course::instance($course->id)]),
+    'statusclass'   => $known ? $statuslabels[$status] : 'secondary',
+    'statuslabel'   => $known ? get_string('status_' . $status, 'local_paymentunlockassign') : s($status),
+    'reopenexpires' => ($status === 'reopened' && $access->unlockexpiry)
+        ? get_string('reopen_expires', 'local_paymentunlockassign', userdate($access->unlockexpiry)) : '',
+    'currentattempt' => (int)$access->currentattempt,
+    'lockdate'      => $lockdate ? userdate($lockdate) : '',
+    'locked'        => $status === 'locked',
+    'payblocked'    => $payblocked,
+    'payapproval'   => $payapproval,
+    'canpay'        => !$payblocked && !$payapproval,
+    'nextattempt'   => $nextattempt,
+    'nextfee'       => local_paymentunlockassign_format_fee($currency, $nextfee),
+    'reopendays'    => (int)$settings->reopendays,
+    'checkouturl'   => (new moodle_url('/local/paymentunlockassign/student.php', [
+        'assignid'  => $assignid,
+        'courseid'  => $courseid,
+        'action'    => 'checkout',
+        'sesskey'   => sesskey(),
+    ]))->out(false),
+    'fee1'          => local_paymentunlockassign_format_fee($currency, $settings->attempt1fee),
+    'fee2'          => local_paymentunlockassign_format_fee($currency, $settings->attempt2fee),
+    'attempt3text'  => $settings->attempt3mode === 'blocked'
+        ? get_string('fee_attempt3_blocked', 'local_paymentunlockassign')
+        : get_string('fee_attempt3_approval', 'local_paymentunlockassign'),
+    'history'       => $history,
+    'hashistory'    => !empty($history),
+    'assignurl'     => (new moodle_url('/mod/assign/view.php', ['id' => $assignid]))->out(false),
+];
 
-if ($lockdate) {
-    echo '<p><strong>' . get_string('lock_date', 'local_paymentunlockassign') . ':</strong> ' . userdate($lockdate) . '</p>';
-}
-
-echo '</div>';
-
-// Payment action card (only show if locked).
-if ($status === 'locked') {
-    echo '<div class="payunlock-card payunlock-payment-card">';
-    echo '<h3>' . get_string('payment_required', 'local_paymentunlockassign') . '</h3>';
-
-    // Check attempt 3 blocks.
-    if ($nextattempt >= 3 && $settings->attempt3mode === 'blocked') {
-        echo '<div class="alert alert-danger">' . get_string('attempt3_blocked_msg', 'local_paymentunlockassign') . '</div>';
-    } else if ($nextattempt >= 3 && $settings->attempt3mode === 'approval' && !$access->approvalgranted) {
-        echo '<div class="alert alert-warning">' . get_string('attempt3_approval_msg', 'local_paymentunlockassign') . '</div>';
-    } else {
-        echo '<p>' . get_string('attempt_label', 'local_paymentunlockassign', $nextattempt) . '</p>';
-        $feetext = $currency . ' $' . number_format($nextfee, 2);
-        echo '<p class="payunlock-fee">' . get_string('fee_label', 'local_paymentunlockassign', $feetext) . '</p>';
-        echo '<p class="payunlock-duration">Unlocked for ' . (int)$settings->reopendays . ' days after payment.</p>';
-
-        $checkouturl = new moodle_url('/local/paymentunlockassign/student.php', [
-            'assignid'  => $assignid,
-            'courseid'  => $courseid,
-            'action'    => 'checkout',
-            'sesskey'   => sesskey(),
-        ]);
-        echo '<a href="' . $checkouturl->out(false) . '" class="btn btn-primary btn-lg payunlock-pay-btn">'
-            . get_string('pay_now', 'local_paymentunlockassign') . '</a>';
-    }
-
-    echo '</div>';
-}
-
-// Fee schedule card.
-echo '<div class="payunlock-card">';
-echo '<h3>' . get_string('fee_rules_heading', 'local_paymentunlockassign') . '</h3>';
-echo '<table class="table">';
-echo '<thead><tr><th>' . get_string('attempt_number', 'local_paymentunlockassign') . '</th><th>'
-    . get_string('fee_amount', 'local_paymentunlockassign') . '</th></tr></thead>';
-echo '<tbody>';
-echo '<tr><td>1</td><td>' . $currency . ' $' . number_format((float)$settings->attempt1fee, 2) . '</td></tr>';
-echo '<tr><td>2</td><td>' . $currency . ' $' . number_format((float)$settings->attempt2fee, 2) . '</td></tr>';
-if ($settings->attempt3mode === 'blocked') {
-    echo '<tr><td>3+</td><td>Blocked</td></tr>';
-} else {
-    echo '<tr><td>3+</td><td>Requires admin approval</td></tr>';
-}
-echo '</tbody></table>';
-echo '</div>';
-
-// Payment history.
-echo '<div class="payunlock-card">';
-echo '<h3>' . get_string('payment_history', 'local_paymentunlockassign') . '</h3>';
-if (empty($paymentrecords)) {
-    echo '<p>' . get_string('no_payment_history', 'local_paymentunlockassign') . '</p>';
-} else {
-    echo '<table class="table">';
-    echo '<thead><tr><th>' . get_string('attempt_number', 'local_paymentunlockassign') . '</th><th>'
-        . get_string('amount', 'local_paymentunlockassign') . '</th><th>'
-        . get_string('paid_at', 'local_paymentunlockassign') . '</th></tr></thead>';
-    echo '<tbody>';
-    foreach ($paymentrecords as $pr) {
-        echo '<tr>';
-        echo '<td>' . (int)$pr->attemptnumber . '</td>';
-        echo '<td>' . $pr->currency . ' $' . number_format((float)$pr->amount, 2) . '</td>';
-        echo '<td>' . ($pr->timepaid ? userdate($pr->timepaid) : '-') . '</td>';
-        echo '</tr>';
-    }
-    echo '</tbody></table>';
-}
-echo '</div>';
-
-// Return to assignment link.
-$assignurl = new moodle_url('/mod/assign/view.php', ['id' => $assignid]);
-echo '<div class="payunlock-actions">';
-echo '<a href="' . $assignurl->out(false) . '" class="btn btn-secondary">'
-    . get_string('return_to_assignment', 'local_paymentunlockassign') . '</a>';
-echo '</div>';
-
-echo '</div>'; // End of .payunlock-container.
-
+echo $OUTPUT->header();
+echo $OUTPUT->render_from_template('local_paymentunlockassign/student_page', $templatedata);
 echo $OUTPUT->footer();

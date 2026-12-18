@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<XMLDB PATH="local/paymentunlockassign/db" VERSION="20260707" COMMENT="XMLDB file for local_paymentunlockassign"
+<XMLDB PATH="local/paymentunlockassign/db" VERSION="20261218" COMMENT="XMLDB file for local_paymentunlockassign"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:noNamespaceSchemaLocation="../../../lib/xmldb/xmldb.xsd">
   <TABLES>
@@ -38,6 +38,7 @@
         <FIELD NAME="approvalgranted" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0"/>
         <FIELD NAME="submittedat" TYPE="int" LENGTH="10" NOTNULL="false"/>
         <FIELD NAME="lastlockedat" TYPE="int" LENGTH="10" NOTNULL="false"/>
+        <FIELD NAME="moodlelock" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" COMMENT="1 = this plugin set the assignment's Prevent submission changes flag for the student"/>
         <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
         <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
       </FIELDS>

@@ -37,7 +37,6 @@ $PAGE->set_url('/local/paymentunlockassign/manage.php', ['tab' => $tab]);
 $PAGE->set_title(get_string('manage', 'local_paymentunlockassign'));
 $PAGE->set_heading(get_string('manage', 'local_paymentunlockassign'));
 $PAGE->set_pagelayout('admin');
-$PAGE->requires->css('/local/paymentunlockassign/styles.css');
 
 // Check plugin is unlocked. If the cached result says "not active", re-check live so an
 // admin who has just unlocked the plugin is not kept waiting for the 12-hour cache.
@@ -49,33 +48,11 @@ if (!local_paymentunlockassign_check_unlock() && !local_paymentunlockassign_chec
     $missingcreds = empty($siteid) || empty($apikey);
 
     echo $OUTPUT->header();
-    echo '<div class="alert alert-danger" role="alert" style="max-width:680px;margin:2rem auto;">';
-    echo '<h4 class="alert-heading"><strong>Payment Unlock is not active on this site</strong></h4>';
-    echo '<hr>';
-    echo '<p>This plugin requires a one-time activation via <strong>1,000 AI Credits</strong>. '
-       . 'Complete the two steps below to activate it.</p>';
-    echo '<ol style="margin-bottom:1rem;">';
-
-    if ($missingcreds) {
-        echo '<li><strong>Configure credentials first.</strong> '
-           . 'Your Site ID and/or API Key are not yet saved for this plugin. '
-           . '<a href="' . $settingsurl->out() . '">Go to plugin settings</a> and enter your Site ID and API Key '
-           . '(found on your lms-labs.com dashboard).</li>';
-    } else {
-        echo '<li><strong>Credentials are configured.</strong> '
-           . 'Site ID and API Key are set. '
-           . '<a href="' . $settingsurl->out() . '">Review settings</a> if the error persists.</li>';
-    }
-
-    echo '<li><strong>Unlock the plugin with 1,000 AI Credits.</strong> '
-       . 'Go to <a href="' . $docsurl . '" target="_blank">lms-labs.com &rarr; Payment Unlock Assignment</a>, '
-       . 'click the <strong>Unlock Plugin</strong> button, enter your Site ID and API Key, and confirm the unlock. '
-       . 'The Manage page will become available immediately after the unlock is processed.</li>';
-    echo '</ol>';
-    echo '<p class="mb-0 text-muted" style="font-size:0.875rem;">If you believe the plugin is already unlocked, '
-       . 'the activation server may be temporarily unreachable. Please wait a few minutes and try again, '
-       . 'or contact support at lms-labs.com.</p>';
-    echo '</div>';
+    echo $OUTPUT->render_from_template('local_paymentunlockassign/manage_notactive', [
+        'missingcreds' => $missingcreds,
+        'settingsurl'  => $settingsurl->out(false),
+        'docsurl'      => $docsurl,
+    ]);
     echo $OUTPUT->footer();
     die;
 }
@@ -109,6 +86,9 @@ if ($action === 'save' && confirm_sesskey()) {
         $DB->insert_record('local_paymentunlockassign_settings', $rec);
     }
 
+    // Apply (or release) the submission lock for every student straight away.
+    local_paymentunlockassign_sync_assignment_locks($rec->assignid);
+
     redirect(
         new moodle_url('/local/paymentunlockassign/manage.php', ['tab' => 'assignments']),
         get_string('saved', 'local_paymentunlockassign'),
@@ -120,6 +100,9 @@ if ($action === 'save' && confirm_sesskey()) {
 // Handle admin overrides.
 if ($action === 'override' && confirm_sesskey()) {
     $overridetype = required_param('override_type', PARAM_ALPHA);
+    if (!in_array($overridetype, ['reopen', 'extend', 'lock', 'approve'], true)) {
+        throw new moodle_exception('invalidparameter', 'debug');
+    }
     $studentid     = required_param('studentid', PARAM_INT);
     $assignidov   = required_param('assignid_ov', PARAM_INT);
     $reason        = optional_param('reason', '', PARAM_TEXT);
@@ -199,6 +182,9 @@ if ($action === 'override' && confirm_sesskey()) {
     $ovrecord->timecreated  = time();
     $DB->insert_record('local_paymentunlockassign_overrides', $ovrecord);
 
+    // Apply (or release) Moodle's own submission lock to match the override.
+    local_paymentunlockassign_sync_submission_lock($assignidov, $studentid);
+
     redirect(
         new moodle_url('/local/paymentunlockassign/manage.php', ['tab' => 'access']),
         get_string('override_saved', 'local_paymentunlockassign'),
@@ -207,40 +193,24 @@ if ($action === 'override' && confirm_sesskey()) {
     );
 }
 
+
 echo $OUTPUT->header();
 
 // Tabs.
-$tabs = [
-    new tabobject(
-        'assignments',
-        new moodle_url('/local/paymentunlockassign/manage.php', ['tab' => 'assignments']),
-        get_string('tab_assignments', 'local_paymentunlockassign')
-    ),
-    new tabobject(
-        'access',
-        new moodle_url('/local/paymentunlockassign/manage.php', ['tab' => 'access']),
-        get_string('tab_access', 'local_paymentunlockassign')
-    ),
-    new tabobject(
-        'payments',
-        new moodle_url('/local/paymentunlockassign/manage.php', ['tab' => 'payments']),
-        get_string('tab_payments', 'local_paymentunlockassign')
-    ),
-    new tabobject(
-        'audit',
-        new moodle_url('/local/paymentunlockassign/manage.php', ['tab' => 'audit']),
-        get_string('tab_audit', 'local_paymentunlockassign')
-    ),
-];
+$tabs = [];
+foreach (['assignments', 'access', 'payments', 'audit'] as $tabname) {
+    $tabs[] = new tabobject(
+        $tabname,
+        new moodle_url('/local/paymentunlockassign/manage.php', ['tab' => $tabname]),
+        get_string('tab_' . $tabname, 'local_paymentunlockassign')
+    );
+}
 echo $OUTPUT->tabtree($tabs, $tab);
-
-$yesbadge = '<span class="badge badge-success">Yes</span>';
-$nobadge = '<span class="badge badge-secondary">No</span>';
 
 // Assignments tab.
 if ($tab === 'assignments') {
-    // If editing a specific assignment.
     if ($editassign) {
+        // Edit one assignment's settings.
         $cm = get_coursemodule_from_id('assign', $editassign, 0, false, MUST_EXIST);
         $assignrec = $DB->get_record('assign', ['id' => $cm->instance], '*', MUST_EXIST);
         $settings = $DB->get_record('local_paymentunlockassign_settings', ['assignid' => $editassign]);
@@ -250,323 +220,180 @@ if ($tab === 'assignments') {
         $deffee2 = get_config('local_paymentunlockassign', 'attempt2_fee') ?: 125;
         $defmode = get_config('local_paymentunlockassign', 'attempt3_mode') ?: 'blocked';
 
-        echo '<div class="payunlock-card">';
-        echo '<h3>' . get_string('configure_assignment', 'local_paymentunlockassign') . ': '
-            . format_string($assignrec->name) . '</h3>';
-        echo '<form method="post" action="' . (new moodle_url('/local/paymentunlockassign/manage.php'))->out(false) . '">';
-        echo '<input type="hidden" name="action" value="save">';
-        echo '<input type="hidden" name="sesskey" value="' . sesskey() . '">';
-        echo '<input type="hidden" name="assignid" value="' . $editassign . '">';
-        echo '<input type="hidden" name="courseid" value="' . $cm->course . '">';
+        $lockdatesource = ($settings && !empty($settings->lockdatesource)) ? $settings->lockdatesource : 'cutoffdate';
+        $mode = $settings ? $settings->attempt3mode : $defmode;
+        $curr = $settings ? $settings->currency : $defcurr;
 
-        $enabled         = $settings ? (int)$settings->enabled : 0;
-        $lockdatesource  = ($settings && !empty($settings->lockdatesource)) ? $settings->lockdatesource : 'cutoffdate';
-        $hidepassing     = isset($settings->hidepassing) ? (int)$settings->hidepassing : 1;
-        // Custom lock date: only pre-fill if an explicit override is stored.
-        // Showing the assignment's default dates when no override is set was causing
-        // the custom date to be silently saved on every form submit, overriding the
-        // lockdatesource dropdown (Priority 1 in get_lockdate() fires on any non-zero value).
-        // Leave blank when no custom date is set so get_lockdate() uses lockdatesource.
-        $lockdatedisplay = ($settings && !empty($settings->lockdate))
-            ? date('Y-m-d', (int)$settings->lockdate)
-            : '';
-        $fee1      = $settings ? (float)$settings->attempt1fee : $deffee1;
-        $fee2      = $settings ? (float)$settings->attempt2fee : $deffee2;
-        $mode      = $settings ? $settings->attempt3mode : $defmode;
-        $days      = $settings ? (int)$settings->reopendays : $defdays;
-        $curr      = $settings ? $settings->currency : $defcurr;
-
-        echo '<table class="table payunlock-form-table"><tbody>';
-        echo '<tr><td><label>Enabled</label></td><td><input type="checkbox" name="enabled" value="1" '
-            . ($enabled ? 'checked' : '') . '></td></tr>';
-
-        // Lock date source (new in v1.1.0).
-        echo '<tr><td><label>' . get_string('lock_date_source', 'local_paymentunlockassign') . '</label></td><td>';
-        echo '<select name="lockdatesource" class="form-control" style="width:auto">';
-        echo '<option value="cutoffdate" ' . ($lockdatesource === 'cutoffdate' ? 'selected' : '') . '>'
-            . get_string('lock_date_source_cutoffdate', 'local_paymentunlockassign') . '</option>';
-        echo '<option value="duedate" ' . ($lockdatesource === 'duedate' ? 'selected' : '') . '>'
-            . get_string('lock_date_source_duedate', 'local_paymentunlockassign') . '</option>';
-        echo '</select>';
-        echo '<br><small>' . get_string('lock_date_source_desc', 'local_paymentunlockassign') . '</small>';
-        echo '</td></tr>';
-
-        // Custom lock date override.
-        // The hidden field carries the Unix timestamp on submit (JS converts date → timestamp).
-        // Leave the date input empty when no custom date is stored — empty means "use lockdatesource".
-        echo '<tr><td><label>' . get_string('lock_date_custom', 'local_paymentunlockassign') . '</label></td><td>';
-        echo '<input type="date" id="lockdate_picker" value="' . htmlspecialchars($lockdatedisplay) . '" class="form-control">';
-        echo '<input type="hidden" name="lockdate_raw" id="lockdate_unix" value="0">';
-        echo '<br><small>' . get_string('lock_date_custom_desc', 'local_paymentunlockassign') . '</small>';
-        echo '</td></tr>';
-
-        // Hide button for passing students (new in v1.1.0).
-        echo '<tr><td><label>' . get_string('hide_passing', 'local_paymentunlockassign') . '</label></td><td>';
-        echo '<input type="checkbox" name="hidepassing" value="1" ' . ($hidepassing ? 'checked' : '') . '>';
-        echo '<br><small>' . get_string('hide_passing_desc', 'local_paymentunlockassign') . '</small>';
-        echo '</td></tr>';
-        foreach (['attempt1fee' => ['Attempt 1 Fee', $fee1], 'attempt2fee' => ['Attempt 2 Fee', $fee2]] as $feename => $feeinfo) {
-            echo '<tr><td><label>' . $feeinfo[0] . ' (' . htmlspecialchars($curr) . ')</label></td><td>'
-                . '<input type="number" step="0.01" name="' . $feename . '" value="' . $feeinfo[1] . '"'
-                . ' class="form-control" style="width:120px"></td></tr>';
-        }
-        echo '<tr><td><label>Attempt 3+ Policy</label></td><td>';
-        echo '<select name="attempt3mode" class="form-control" style="width:auto">';
-        echo '<option value="blocked" ' . ($mode === 'blocked' ? 'selected' : '') . '>Blocked</option>';
-        echo '<option value="approval" ' . ($mode === 'approval' ? 'selected' : '') . '>Requires admin approval</option>';
-        echo '</select></td></tr>';
-        echo '<tr><td><label>Reopen Duration (days)</label></td><td>'
-            . '<input type="number" name="reopendays" value="' . $days . '" class="form-control" style="width:100px"></td></tr>';
-        echo '<tr><td><label>Currency</label></td><td>'
-            . '<input type="text" name="currency" value="' . htmlspecialchars($curr) . '" class="form-control" style="width:100px">'
-            . '</td></tr>';
-        echo '</tbody></table>';
-
-        echo '<button type="submit" class="btn btn-primary">' . get_string('save', 'local_paymentunlockassign') . '</button> ';
-        $cancelurl = new moodle_url('/local/paymentunlockassign/manage.php', ['tab' => 'assignments']);
-        echo '<a href="' . $cancelurl->out(false) . '" class="btn btn-secondary">Cancel</a>';
-        echo '</form>';
-        echo '</div>';
-
-        // BUG-PAY-WARN fix: inline <script> tags echoed directly from PHP trigger
-        // a Moodle debug warning ("Scripts must use $PAGE->requires->js_init_code").
-        // Replace with the correct Moodle API so the page passes strict mode checks.
-        $jslockdate = <<<'JSCODE'
-require([], function () {
-    // Attach to the settings form itself: the first form on the page is Moodle's
-    // "Edit mode" switch in the navbar (Moodle 4.4+), so the lock date was never saved.
-    var picker0 = document.getElementById("lockdate_picker");
-    var f = picker0 ? picker0.closest("form") : null;
-    if (!f) { return; }
-    f.addEventListener("submit", function () {
-        var picker = document.getElementById("lockdate_picker");
-        var hidden = document.getElementById("lockdate_unix");
-        if (picker && hidden) {
-            if (picker.value) {
-                // Convert the chosen date to a midnight UTC Unix timestamp.
-                hidden.value = Math.floor(new Date(picker.value).getTime() / 1000);
-            } else {
-                // Empty date = no custom override; send 0 so get_lockdate() uses lockdatesource.
-                hidden.value = 0;
-            }
-        }
-    });
-});
-JSCODE;
-        $PAGE->requires->js_init_code($jslockdate, false);
+        // Custom lock date: only pre-fill if an explicit override is stored, so that an
+        // empty picker keeps meaning "use the lock date source".
+        echo $OUTPUT->render_from_template('local_paymentunlockassign/manage_edit', [
+            'assignname'  => format_string($assignrec->name, true, ['context' => context_module::instance($cm->id)]),
+            'actionurl'   => (new moodle_url('/local/paymentunlockassign/manage.php'))->out(false),
+            'sesskey'     => sesskey(),
+            'assignid'    => $editassign,
+            'courseid'    => $cm->course,
+            'enabled'     => $settings ? (bool)$settings->enabled : false,
+            'srccutoff'   => $lockdatesource === 'cutoffdate',
+            'srcdue'      => $lockdatesource === 'duedate',
+            'lockdate'    => ($settings && !empty($settings->lockdate)) ? date('Y-m-d', (int)$settings->lockdate) : '',
+            'hidepassing' => isset($settings->hidepassing) ? (bool)$settings->hidepassing : true,
+            'fee1'        => $settings ? (float)$settings->attempt1fee : $deffee1,
+            'fee2'        => $settings ? (float)$settings->attempt2fee : $deffee2,
+            'currency'    => $curr,
+            'modeblocked' => $mode === 'blocked',
+            'modeapproval' => $mode === 'approval',
+            'reopendays'  => $settings ? (int)$settings->reopendays : $defdays,
+            'cancelurl'   => (new moodle_url('/local/paymentunlockassign/manage.php', ['tab' => 'assignments']))->out(false),
+        ]);
+        $PAGE->requires->js_call_amd('local_paymentunlockassign/manage', 'initLockDate');
     } else {
         // List all assignments across all courses.
-        $sql = 'SELECT cm.id AS cmid, a.name, c.fullname AS coursename, c.id AS courseid
-                FROM {course_modules} cm
-                JOIN {assign} a ON a.id = cm.instance
-                JOIN {course} c ON c.id = cm.course
-                JOIN {modules} m ON m.id = cm.module AND m.name = :modname
-                WHERE cm.deletioninprogress = 0
-                ORDER BY c.fullname, a.name';
-        $assignments = $DB->get_records_sql($sql, ['modname' => 'assign']);
-
-        echo '<div class="payunlock-card">';
-        echo '<h3>' . get_string('tab_assignments', 'local_paymentunlockassign') . '</h3>';
-
-        if (empty($assignments)) {
-            echo '<p>' . get_string('noassignments', 'local_paymentunlockassign') . '</p>';
-        } else {
-            echo '<table class="table">';
-            echo '<thead><tr><th>' . get_string('course') . '</th>'
-                . '<th>' . get_string('assignment', 'local_paymentunlockassign') . '</th>'
-                . '<th>' . get_string('enabled', 'local_paymentunlockassign') . '</th>'
-                . '<th>' . get_string('attempt1_fee', 'local_paymentunlockassign') . '</th>'
-                . '<th>' . get_string('attempt2_fee', 'local_paymentunlockassign') . '</th>'
-                . '<th>' . get_string('reopen_days', 'local_paymentunlockassign') . '</th>'
-                . '<th>' . get_string('actions', 'local_paymentunlockassign') . '</th></tr></thead>';
-            echo '<tbody>';
-            foreach ($assignments as $a) {
-                $s = $DB->get_record('local_paymentunlockassign_settings', ['assignid' => $a->cmid]);
-                $editurl = new moodle_url(
+        $sql = 'SELECT cm.id AS cmid, a.name, c.fullname AS coursename, c.id AS courseid,
+                       s.enabled, s.currency, s.attempt1fee, s.attempt2fee, s.reopendays, s.id AS settingsid
+                  FROM {course_modules} cm
+                  JOIN {assign} a ON a.id = cm.instance
+                  JOIN {course} c ON c.id = cm.course
+                  JOIN {modules} m ON m.id = cm.module AND m.name = :modname
+             LEFT JOIN {local_paymentunlockassign_settings} s ON s.assignid = cm.id
+                 WHERE cm.deletioninprogress = 0
+              ORDER BY c.fullname, a.name';
+        $rows = [];
+        foreach ($DB->get_records_sql($sql, ['modname' => 'assign']) as $a) {
+            $hassettings = !empty($a->settingsid);
+            $rows[] = [
+                'coursename' => format_string($a->coursename, true, ['context' => context_course::instance($a->courseid)]),
+                'name'       => format_string($a->name, true, ['context' => context_module::instance($a->cmid)]),
+                'enabled'    => $hassettings && !empty($a->enabled),
+                'fee1'       => $hassettings ? local_paymentunlockassign_format_fee($a->currency, $a->attempt1fee) : '-',
+                'fee2'       => $hassettings ? local_paymentunlockassign_format_fee($a->currency, $a->attempt2fee) : '-',
+                'reopendays' => $hassettings ? (int)$a->reopendays : '-',
+                'editurl'    => (new moodle_url(
                     '/local/paymentunlockassign/manage.php',
                     ['tab' => 'assignments', 'assignid' => $a->cmid]
-                );
-                echo '<tr>';
-                echo '<td>' . format_string($a->coursename) . '</td>';
-                echo '<td>' . format_string($a->name) . '</td>';
-                echo '<td>' . ($s && $s->enabled ? $yesbadge : $nobadge) . '</td>';
-                echo '<td>' . ($s ? $s->currency . ' $' . number_format((float)$s->attempt1fee, 2) : '-') . '</td>';
-                echo '<td>' . ($s ? $s->currency . ' $' . number_format((float)$s->attempt2fee, 2) : '-') . '</td>';
-                echo '<td>' . ($s ? (int)$s->reopendays : '-') . '</td>';
-                echo '<td><a href="' . $editurl->out(false) . '" class="btn btn-sm btn-primary">'
-                    . get_string('edit', 'local_paymentunlockassign') . '</a></td>';
-                echo '</tr>';
-            }
-            echo '</tbody></table>';
+                ))->out(false),
+            ];
         }
-        echo '</div>';
+        echo $OUTPUT->render_from_template('local_paymentunlockassign/manage_assignments', [
+            'rows'    => $rows,
+            'hasrows' => !empty($rows),
+        ]);
     }
 }
 
 // Student access tab.
 if ($tab === 'access') {
-    $sql = 'SELECT pua.*, u.firstname, u.lastname, u.email, a.name AS assignname, c.fullname AS coursename, cm.id AS cmid
-            FROM {local_paymentunlockassign_access} pua
-            JOIN {user} u ON u.id = pua.studentid
-            JOIN {course_modules} cm ON cm.id = pua.assignid
-            JOIN {assign} a ON a.id = cm.instance
-            JOIN {course} c ON c.id = cm.course
-            ORDER BY pua.timemodified DESC';
-    $accesses = $DB->get_records_sql($sql);
-
-    echo '<div class="payunlock-card">';
-    echo '<h3>' . get_string('tab_access', 'local_paymentunlockassign') . '</h3>';
-
-    if (empty($accesses)) {
-        echo '<p>' . get_string('noaccess', 'local_paymentunlockassign') . '</p>';
-    } else {
-        echo '<table class="table payunlock-access-table">';
-        echo '<thead><tr><th>' . get_string('student', 'local_paymentunlockassign') . '</th>'
-            . '<th>' . get_string('assignment', 'local_paymentunlockassign') . '</th>'
-            . '<th>' . get_string('course') . '</th>'
-            . '<th>' . get_string('status', 'local_paymentunlockassign') . '</th>'
-            . '<th>' . get_string('current_attempt', 'local_paymentunlockassign') . '</th>'
-            . '<th>' . get_string('unlock_expiry', 'local_paymentunlockassign') . '</th>'
-            . '<th>' . get_string('approval_granted', 'local_paymentunlockassign') . '</th>'
-            . '<th>' . get_string('override', 'local_paymentunlockassign') . '</th></tr></thead>';
-        echo '<tbody>';
-        foreach ($accesses as $acc) {
-            echo '<tr>';
-            echo '<td>' . fullname($acc) . '<br><small>' . htmlspecialchars($acc->email) . '</small></td>';
-            echo '<td>' . format_string($acc->assignname) . '</td>';
-            echo '<td>' . format_string($acc->coursename) . '</td>';
-            $statusbadges = ['reopened' => 'info', 'locked' => 'danger', 'submitted' => 'success'];
-            $statusbadge = $statusbadges[$acc->status] ?? 'secondary';
-            echo '<td><span class="badge badge-' . $statusbadge . '">' . htmlspecialchars($acc->status) . '</span></td>';
-            echo '<td>' . (int)$acc->currentattempt . '</td>';
-            echo '<td>' . ($acc->unlockexpiry ? userdate($acc->unlockexpiry) : '-') . '</td>';
-            echo '<td>' . ($acc->approvalgranted ? $yesbadge : $nobadge) . '</td>';
-            echo '<td>';
-            // Override buttons.
-            $baseparams = [
-                'action' => 'override',
-                'sesskey' => sesskey(),
-                'studentid' => $acc->studentid,
-                'assignid_ov' => $acc->assignid,
-                'tab' => 'access',
+    $userfields = \core_user\fields::for_name()->get_sql('u', false, '', '', false)->selects;
+    $sql = "SELECT pua.*, {$userfields}, u.email, a.name AS assignname, c.fullname AS coursename, c.id AS courseid
+              FROM {local_paymentunlockassign_access} pua
+              JOIN {user} u ON u.id = pua.studentid
+              JOIN {course_modules} cm ON cm.id = pua.assignid
+              JOIN {assign} a ON a.id = cm.instance
+              JOIN {course} c ON c.id = cm.course
+          ORDER BY pua.timemodified DESC";
+    $rows = [];
+    $statusbadges = ['reopened' => 'info', 'locked' => 'danger', 'submitted' => 'success'];
+    foreach ($DB->get_records_sql($sql, [], 0, 500) as $acc) {
+        $actions = [];
+        foreach (['reopen', 'extend', 'lock', 'approve'] as $ovtype) {
+            $params = [
+                'action'        => 'override',
+                'sesskey'       => sesskey(),
+                'studentid'     => $acc->studentid,
+                'assignid_ov'   => $acc->assignid,
+                'tab'           => 'access',
+                'override_type' => $ovtype,
+                'reason'        => get_string('override_default_reason', 'local_paymentunlockassign'),
             ];
-            foreach (
-                [
-                'reopen'  => get_string('override_reopen', 'local_paymentunlockassign'),
-                'extend'  => get_string('override_extend', 'local_paymentunlockassign'),
-                'lock'    => get_string('override_lock', 'local_paymentunlockassign'),
-                'approve' => get_string('override_approve', 'local_paymentunlockassign'),
-                ] as $ovtype => $ovlabel
-            ) {
-                $p = $baseparams;
-                $p['override_type'] = $ovtype;
-                $p['reason'] = 'Admin override';
-                if ($ovtype === 'extend') {
-                    $p['extra_days'] = 7;
-                }
-                $url = new moodle_url('/local/paymentunlockassign/manage.php', $p);
-                $btnclass = $ovtype === 'lock' ? 'btn-danger' : 'btn-secondary';
-                echo '<a href="' . $url->out(false) . '" class="btn btn-sm ' . $btnclass . ' payunlock-ov-btn"'
-                    . ' onclick="return confirm(\'Apply override: ' . $ovtype . '?\')">' . $ovlabel . '</a> ';
+            if ($ovtype === 'extend') {
+                $params['extra_days'] = 7;
             }
-            echo '</td>';
-            echo '</tr>';
+            $actions[] = [
+                'url'     => (new moodle_url('/local/paymentunlockassign/manage.php', $params))->out(false),
+                'label'   => get_string('override_' . $ovtype, 'local_paymentunlockassign'),
+                'confirm' => get_string('override_confirm_' . $ovtype, 'local_paymentunlockassign', fullname($acc)),
+                'danger'  => $ovtype === 'lock',
+            ];
         }
-        echo '</tbody></table>';
+        $rows[] = [
+            'fullname'    => fullname($acc),
+            'email'       => $acc->email,
+            'assignname'  => format_string($acc->assignname, true, ['context' => context_module::instance($acc->assignid)]),
+            'coursename'  => format_string($acc->coursename, true, ['context' => context_course::instance($acc->courseid)]),
+            'statusclass' => $statusbadges[$acc->status] ?? 'secondary',
+            'status'      => $acc->status,
+            'attempt'     => (int)$acc->currentattempt,
+            'expiry'      => $acc->unlockexpiry ? userdate($acc->unlockexpiry) : '-',
+            'approved'    => !empty($acc->approvalgranted),
+            'actions'     => $actions,
+        ];
     }
-    echo '</div>';
+    echo $OUTPUT->render_from_template('local_paymentunlockassign/manage_access', [
+        'rows'    => $rows,
+        'hasrows' => !empty($rows),
+    ]);
+    $PAGE->requires->js_call_amd('local_paymentunlockassign/manage', 'initConfirm');
 }
 
 // Payments tab.
 if ($tab === 'payments') {
-    $sql = 'SELECT pup.*, u.firstname, u.lastname, a.name AS assignname, c.fullname AS coursename
-            FROM {local_paymentunlockassign_payments} pup
-            JOIN {user} u ON u.id = pup.studentid
-            JOIN {course_modules} cm ON cm.id = pup.assignid
-            JOIN {assign} a ON a.id = cm.instance
-            JOIN {course} c ON c.id = cm.course
-            WHERE pup.status = :status
-            ORDER BY pup.timepaid DESC';
-    $paymentslist = $DB->get_records_sql($sql, ['status' => 'success']);
+    $userfields = \core_user\fields::for_name()->get_sql('u', false, '', '', false)->selects;
+    $sql = "SELECT pup.*, {$userfields}, a.name AS assignname, c.fullname AS coursename, c.id AS courseid
+              FROM {local_paymentunlockassign_payments} pup
+              JOIN {user} u ON u.id = pup.studentid
+              JOIN {course_modules} cm ON cm.id = pup.assignid
+              JOIN {assign} a ON a.id = cm.instance
+              JOIN {course} c ON c.id = cm.course
+             WHERE pup.status = :status
+          ORDER BY pup.timepaid DESC";
+    $rows = [];
+    foreach ($DB->get_records_sql($sql, ['status' => 'success'], 0, 500) as $p) {
+        $rows[] = [
+            'fullname'   => fullname($p),
+            'assignname' => format_string($p->assignname, true, ['context' => context_module::instance($p->assignid)]),
+            'coursename' => format_string($p->coursename, true, ['context' => context_course::instance($p->courseid)]),
+            'attempt'    => (int)$p->attemptnumber,
+            'amount'     => local_paymentunlockassign_format_fee($p->currency, $p->amount),
+            'paidat'     => $p->timepaid ? userdate($p->timepaid) : '-',
+            'invoice'    => $p->invoicereference ?: '-',
+        ];
+    }
 
     // Revenue totals by currency.
     $revenuesql = 'SELECT currency, SUM(amount) AS total, COUNT(*) AS cnt
-                    FROM {local_paymentunlockassign_payments}
+                     FROM {local_paymentunlockassign_payments}
                     WHERE status = :status
-                    GROUP BY currency';
-    $revenue = $DB->get_records_sql($revenuesql, ['status' => 'success']);
-
-    echo '<div class="payunlock-card">';
-    echo '<h3>' . get_string('tab_payments', 'local_paymentunlockassign') . '</h3>';
-
-    if (!empty($revenue)) {
-        echo '<div class="payunlock-revenue-summary">';
-        foreach ($revenue as $r) {
-            echo '<div class="payunlock-revenue-item">';
-            echo '<strong>' . htmlspecialchars($r->currency) . ' $' . number_format((float)$r->total, 2) . '</strong>';
-            echo '<span>' . (int)$r->cnt . ' payments</span>';
-            echo '</div>';
-        }
-        echo '</div>';
+                 GROUP BY currency';
+    $revenue = [];
+    foreach ($DB->get_records_sql($revenuesql, ['status' => 'success']) as $r) {
+        $revenue[] = [
+            'total' => local_paymentunlockassign_format_fee($r->currency, $r->total),
+            'count' => get_string('payments_count', 'local_paymentunlockassign', (int)$r->cnt),
+        ];
     }
-
-    if (empty($paymentslist)) {
-        echo '<p>' . get_string('nopayments', 'local_paymentunlockassign') . '</p>';
-    } else {
-        echo '<table class="table">';
-        echo '<thead><tr><th>' . get_string('student', 'local_paymentunlockassign') . '</th>'
-            . '<th>' . get_string('assignment', 'local_paymentunlockassign') . '</th>'
-            . '<th>' . get_string('course') . '</th>'
-            . '<th>' . get_string('attempt_number', 'local_paymentunlockassign') . '</th>'
-            . '<th>' . get_string('amount', 'local_paymentunlockassign') . '</th>'
-            . '<th>' . get_string('paid_at', 'local_paymentunlockassign') . '</th>'
-            . '<th>' . get_string('invoice', 'local_paymentunlockassign') . '</th></tr></thead>';
-        echo '<tbody>';
-        foreach ($paymentslist as $p) {
-            echo '<tr>';
-            echo '<td>' . fullname($p) . '</td>';
-            echo '<td>' . format_string($p->assignname) . '</td>';
-            echo '<td>' . format_string($p->coursename) . '</td>';
-            echo '<td>' . (int)$p->attemptnumber . '</td>';
-            echo '<td>' . htmlspecialchars($p->currency) . ' $' . number_format((float)$p->amount, 2) . '</td>';
-            echo '<td>' . ($p->timepaid ? userdate($p->timepaid) : '-') . '</td>';
-            echo '<td>' . htmlspecialchars($p->invoicereference ?: '-') . '</td>';
-            echo '</tr>';
-        }
-        echo '</tbody></table>';
-    }
-    echo '</div>';
+    echo $OUTPUT->render_from_template('local_paymentunlockassign/manage_payments', [
+        'rows'       => $rows,
+        'hasrows'    => !empty($rows),
+        'revenue'    => $revenue,
+        'hasrevenue' => !empty($revenue),
+    ]);
 }
 
 // Audit log tab.
 if ($tab === 'audit') {
-    $auditrecords = $DB->get_records('local_paymentunlockassign_audit', null, 'timecreated DESC', '*', 0, 100);
-
-    echo '<div class="payunlock-card">';
-    echo '<h3>' . get_string('tab_audit', 'local_paymentunlockassign') . '</h3>';
-
-    if (empty($auditrecords)) {
-        echo '<p>' . get_string('noaudit', 'local_paymentunlockassign') . '</p>';
-    } else {
-        echo '<table class="table">';
-        echo '<thead><tr><th>' . get_string('time', 'local_paymentunlockassign') . '</th>'
-            . '<th>' . get_string('event', 'local_paymentunlockassign') . '</th>'
-            . '<th>Student ID</th>'
-            . '<th>Assign ID</th>'
-            . '<th>' . get_string('data', 'local_paymentunlockassign') . '</th></tr></thead>';
-        echo '<tbody>';
-        foreach ($auditrecords as $log) {
-            echo '<tr>';
-            echo '<td>' . userdate($log->timecreated) . '</td>';
-            echo '<td><code>' . htmlspecialchars($log->eventtype) . '</code></td>';
-            echo '<td>' . (int)$log->studentid . '</td>';
-            echo '<td>' . (int)$log->assignid . '</td>';
-            echo '<td><small><code>' . htmlspecialchars(substr($log->eventdata ?? '', 0, 120)) . '</code></small></td>';
-            echo '</tr>';
-        }
-        echo '</tbody></table>';
+    $rows = [];
+    foreach ($DB->get_records('local_paymentunlockassign_audit', null, 'timecreated DESC', '*', 0, 100) as $log) {
+        $rows[] = [
+            'time'      => userdate($log->timecreated),
+            'eventtype' => $log->eventtype,
+            'studentid' => (int)$log->studentid,
+            'assignid'  => (int)$log->assignid,
+            'data'      => core_text::substr($log->eventdata ?? '', 0, 120),
+        ];
     }
-    echo '</div>';
+    echo $OUTPUT->render_from_template('local_paymentunlockassign/manage_audit', [
+        'rows'    => $rows,
+        'hasrows' => !empty($rows),
+    ]);
 }
 
 echo $OUTPUT->footer();

@@ -36,10 +36,7 @@ if ($hassiteconfig) {
     $settings->add(new admin_setting_heading(
         'local_paymentunlockassign/heading',
         get_string('settings_heading', 'local_paymentunlockassign'),
-        '<div class="alert alert-info">' .
-        'If <strong>Central Config</strong> (<code>local_aiconfig</code>) is installed, the Site ID and API Key ' .
-        'from Central Config will be used automatically. The fields below are only required if Central Config is not installed.' .
-        '</div>'
+        html_writer::div(get_string('settings_heading_desc', 'local_paymentunlockassign'), 'alert alert-info')
     ));
 
     // Global enable / disable toggle — shown first so admins can quickly pause the plugin.
@@ -69,8 +66,8 @@ if ($hassiteconfig) {
 
     $settings->add(new admin_setting_heading(
         'local_paymentunlockassign/stripe_heading',
-        'Stripe Settings',
-        'Enter your Stripe keys. These are used to process student payments for late submission reopens.'
+        get_string('settings_stripe_heading', 'local_paymentunlockassign'),
+        get_string('settings_stripe_heading_desc', 'local_paymentunlockassign')
     ));
 
     // Stripe Secret Key.
@@ -93,8 +90,8 @@ if ($hassiteconfig) {
 
     $settings->add(new admin_setting_heading(
         'local_paymentunlockassign/defaults_heading',
-        'Default Payment Settings',
-        'These defaults apply to new assignments. You can override them per assignment in the Manage page.'
+        get_string('settings_defaults_heading', 'local_paymentunlockassign'),
+        get_string('settings_defaults_heading_desc', 'local_paymentunlockassign')
     ));
 
     // Currency.
@@ -158,7 +155,10 @@ if ($hassiteconfig) {
     $settings->add(new admin_setting_heading(
         'local_paymentunlockassign/manage_link',
         '',
-        '<a class="btn btn-primary" href="' . (new moodle_url('/local/paymentunlockassign/manage.php'))->out() . '">' .
-        get_string('manage', 'local_paymentunlockassign') . '</a>'
+        html_writer::link(
+            new moodle_url('/local/paymentunlockassign/manage.php'),
+            get_string('manage', 'local_paymentunlockassign'),
+            ['class' => 'btn btn-primary']
+        )
     ));
 }

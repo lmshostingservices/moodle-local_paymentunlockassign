@@ -1,0 +1,69 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_paymentunlockassign/manage_payments
+
+    Successful payments and revenue totals.
+
+    Example context (json):
+    {
+        "hasrevenue": true,
+        "revenue": [{"total": "AUD $75.00", "count": "1 payments"}],
+        "hasrows": true,
+        "rows": [{"fullname": "Sam Student", "assignname": "Assessment 1", "coursename": "BSBLDR811",
+            "attempt": 1, "amount": "AUD $75.00", "paidat": "Friday, 18 December 2026", "invoice": "INV-20261218-000001"}]
+    }
+}}
+<div class="payunlock-card">
+    <h3>{{#str}} tab_payments, local_paymentunlockassign {{/str}}</h3>
+    {{#hasrevenue}}
+    <div class="payunlock-revenue-summary">
+        {{#revenue}}
+        <div class="payunlock-revenue-item"><strong>{{total}}</strong><span>{{count}}</span></div>
+        {{/revenue}}
+    </div>
+    {{/hasrevenue}}
+    {{^hasrows}}<p>{{#str}} nopayments, local_paymentunlockassign {{/str}}</p>{{/hasrows}}
+    {{#hasrows}}
+    <table class="table">
+        <thead>
+            <tr>
+                <th scope="col">{{#str}} student, local_paymentunlockassign {{/str}}</th>
+                <th scope="col">{{#str}} assignment, local_paymentunlockassign {{/str}}</th>
+                <th scope="col">{{#str}} course {{/str}}</th>
+                <th scope="col">{{#str}} attempt_number, local_paymentunlockassign {{/str}}</th>
+                <th scope="col">{{#str}} amount, local_paymentunlockassign {{/str}}</th>
+                <th scope="col">{{#str}} paid_at, local_paymentunlockassign {{/str}}</th>
+                <th scope="col">{{#str}} invoice, local_paymentunlockassign {{/str}}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{#rows}}
+            <tr>
+                <td>{{fullname}}</td>
+                <td>{{assignname}}</td>
+                <td>{{coursename}}</td>
+                <td>{{attempt}}</td>
+                <td>{{amount}}</td>
+                <td>{{paidat}}</td>
+                <td>{{invoice}}</td>
+            </tr>
+            {{/rows}}
+        </tbody>
+    </table>
+    {{/hasrows}}
+</div>

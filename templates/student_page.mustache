@@ -1,0 +1,124 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_paymentunlockassign/student_page
+
+    Student payment page: status, payment action, fee schedule and payment history.
+
+    Example context (json):
+    {
+        "notifications": "",
+        "assignname": "Assessment 1",
+        "coursename": "BSBLDR811",
+        "statusclass": "danger",
+        "statuslabel": "Locked",
+        "reopenexpires": "",
+        "currentattempt": 0,
+        "lockdate": "Friday, 18 December 2026, 12:00 AM",
+        "locked": true,
+        "payblocked": false,
+        "payapproval": false,
+        "canpay": true,
+        "nextattempt": 1,
+        "nextfee": "AUD $75.00",
+        "reopendays": 7,
+        "checkouturl": "https://example.com/local/paymentunlockassign/student.php?action=checkout",
+        "fee1": "AUD $75.00",
+        "fee2": "AUD $125.00",
+        "attempt3text": "Blocked",
+        "history": [{"attempt": 1, "amount": "AUD $75.00", "paidat": "Friday, 18 December 2026"}],
+        "hashistory": true,
+        "assignurl": "https://example.com/mod/assign/view.php?id=2"
+    }
+}}
+<div class="payunlock-container">
+    <div class="payunlock-card payunlock-header-card">
+        <h2>{{assignname}}</h2>
+        <p class="payunlock-course">{{coursename}}</p>
+    </div>
+
+    {{{notifications}}}
+
+    <div class="payunlock-card">
+        <h3>{{#str}} assignment_status, local_paymentunlockassign {{/str}}</h3>
+        <p><strong>{{#str}} status, local_paymentunlockassign {{/str}}:</strong>
+            <span class="badge bg-{{statusclass}} badge-{{statusclass}} payunlock-status-badge">{{statuslabel}}</span></p>
+        {{#reopenexpires}}<p>{{reopenexpires}}</p>{{/reopenexpires}}
+        <p><strong>{{#str}} current_attempt, local_paymentunlockassign {{/str}}:</strong> {{currentattempt}}</p>
+        {{#lockdate}}<p><strong>{{#str}} lock_date, local_paymentunlockassign {{/str}}:</strong> {{lockdate}}</p>{{/lockdate}}
+    </div>
+
+    {{#locked}}
+    <div class="payunlock-card payunlock-payment-card">
+        <h3>{{#str}} payment_required, local_paymentunlockassign {{/str}}</h3>
+        {{#payblocked}}
+            <div class="alert alert-danger">{{#str}} attempt3_blocked_msg, local_paymentunlockassign {{/str}}</div>
+        {{/payblocked}}
+        {{#payapproval}}
+            <div class="alert alert-warning">{{#str}} attempt3_approval_msg, local_paymentunlockassign {{/str}}</div>
+        {{/payapproval}}
+        {{#canpay}}
+            <p>{{#str}} attempt_label, local_paymentunlockassign, {{nextattempt}} {{/str}}</p>
+            <p class="payunlock-fee">{{#str}} fee_label, local_paymentunlockassign, {{nextfee}} {{/str}}</p>
+            <p class="payunlock-duration">{{#str}} unlock_duration, local_paymentunlockassign, {{reopendays}} {{/str}}</p>
+            <a href="{{checkouturl}}" class="btn btn-primary btn-lg payunlock-pay-btn">{{#str}} pay_now, local_paymentunlockassign {{/str}}</a>
+        {{/canpay}}
+    </div>
+    {{/locked}}
+
+    <div class="payunlock-card">
+        <h3>{{#str}} fee_rules_heading, local_paymentunlockassign {{/str}}</h3>
+        <table class="table">
+            <thead>
+                <tr>
+                    <th scope="col">{{#str}} attempt_number, local_paymentunlockassign {{/str}}</th>
+                    <th scope="col">{{#str}} fee_amount, local_paymentunlockassign {{/str}}</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr><td>1</td><td>{{fee1}}</td></tr>
+                <tr><td>2</td><td>{{fee2}}</td></tr>
+                <tr><td>3+</td><td>{{attempt3text}}</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="payunlock-card">
+        <h3>{{#str}} payment_history, local_paymentunlockassign {{/str}}</h3>
+        {{^hashistory}}<p>{{#str}} no_payment_history, local_paymentunlockassign {{/str}}</p>{{/hashistory}}
+        {{#hashistory}}
+        <table class="table">
+            <thead>
+                <tr>
+                    <th scope="col">{{#str}} attempt_number, local_paymentunlockassign {{/str}}</th>
+                    <th scope="col">{{#str}} amount, local_paymentunlockassign {{/str}}</th>
+                    <th scope="col">{{#str}} paid_at, local_paymentunlockassign {{/str}}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#history}}
+                <tr><td>{{attempt}}</td><td>{{amount}}</td><td>{{paidat}}</td></tr>
+                {{/history}}
+            </tbody>
+        </table>
+        {{/hashistory}}
+    </div>
+
+    <div class="payunlock-actions">
+        <a href="{{assignurl}}" class="btn btn-secondary">{{#str}} return_to_assignment, local_paymentunlockassign {{/str}}</a>
+    </div>
+</div>
