@@ -17,6 +17,12 @@
 /**
  * Payment Unlock Assignment - version info
  *
+ * v1.3.0: Moodle Marketplace review MMRT-377. The lock is now enforced in the assignment
+ *           itself (Moodle's Prevent submission changes flag), so a locked student cannot
+ *           submit through the form, web services or the mobile app. Templates, AMD,
+ *           strings, privacy for the overrides table, API key sent in a POST body.
+ *           DB: new access.moodlelock column.
+ *
  * v1.2.8: RELEASE PACKAGING. No functional or DB schema changes since v1.2.7 apart from
  *           FIX-PUA-HIDEBTN (hide Moodle's single_button "Add submission" form for locked
  *           students), FIX-PUA-LOCKDATEFORM (custom lock date picker bound to the settings
@@ -174,8 +180,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_paymentunlockassign';
-$plugin->version   = 2026120900;
-$plugin->release   = '1.2.10';
+$plugin->version   = 2026121800;
+$plugin->release   = '1.3.0';
 $plugin->requires  = 2024042200; // Moodle 4.4+: output hooks used in db/hooks.php.
 $plugin->supported = [404, 503];
 $plugin->maturity  = MATURITY_STABLE;

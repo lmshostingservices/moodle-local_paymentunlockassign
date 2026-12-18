@@ -1,0 +1,61 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_paymentunlockassign/manage_assignments
+
+    List of assignments with their payment unlock settings.
+
+    Example context (json):
+    {
+        "hasrows": true,
+        "rows": [{"coursename": "BSBLDR811", "name": "Assessment 1", "enabled": true,
+            "fee1": "AUD $75.00", "fee2": "AUD $125.00", "reopendays": 7,
+            "editurl": "https://example.com/local/paymentunlockassign/manage.php?assignid=2"}]
+    }
+}}
+<div class="payunlock-card">
+    <h3>{{#str}} tab_assignments, local_paymentunlockassign {{/str}}</h3>
+    {{^hasrows}}<p>{{#str}} noassignments, local_paymentunlockassign {{/str}}</p>{{/hasrows}}
+    {{#hasrows}}
+    <table class="table">
+        <thead>
+            <tr>
+                <th scope="col">{{#str}} course {{/str}}</th>
+                <th scope="col">{{#str}} assignment, local_paymentunlockassign {{/str}}</th>
+                <th scope="col">{{#str}} enabled, local_paymentunlockassign {{/str}}</th>
+                <th scope="col">{{#str}} attempt1_fee, local_paymentunlockassign {{/str}}</th>
+                <th scope="col">{{#str}} attempt2_fee, local_paymentunlockassign {{/str}}</th>
+                <th scope="col">{{#str}} reopen_days, local_paymentunlockassign {{/str}}</th>
+                <th scope="col">{{#str}} actions, local_paymentunlockassign {{/str}}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{#rows}}
+            <tr>
+                <td>{{coursename}}</td>
+                <td>{{name}}</td>
+                <td>{{#enabled}}<span class="badge bg-success badge-success">{{#str}} yes {{/str}}</span>{{/enabled}}{{^enabled}}<span class="badge bg-secondary badge-secondary">{{#str}} no {{/str}}</span>{{/enabled}}</td>
+                <td>{{fee1}}</td>
+                <td>{{fee2}}</td>
+                <td>{{reopendays}}</td>
+                <td><a href="{{editurl}}" class="btn btn-sm btn-primary">{{#str}} edit, local_paymentunlockassign {{/str}}</a></td>
+            </tr>
+            {{/rows}}
+        </tbody>
+    </table>
+    {{/hasrows}}
+</div>

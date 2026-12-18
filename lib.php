@@ -35,6 +35,21 @@ function local_paymentunlockassign_is_enabled() {
 }
 
 /**
+ * Format an amount with its currency for display, e.g. "AUD $75.00".
+ *
+ * @param string $currency Currency code.
+ * @param float|string $amount Amount.
+ * @return string
+ * @package local_paymentunlockassign
+ */
+function local_paymentunlockassign_format_fee($currency, $amount) {
+    return get_string('fee_display', 'local_paymentunlockassign', (object)[
+        'currency' => $currency,
+        'amount'   => number_format((float)$amount, 2),
+    ]);
+}
+
+/**
  * Get Site ID: Central Config takes priority over local setting.
  * @package local_paymentunlockassign
  */
@@ -98,16 +113,22 @@ function local_paymentunlockassign_check_unlock($force = false) {
     }
 
     require_once($CFG->libdir . '/filelib.php');
-    $url = 'https://lms-labs.com/api/plugin-unlock/verify?pluginId=paymentunlockassign'
-        . '&siteId=' . rawurlencode($siteid)
-        . '&apiKey=' . rawurlencode($apikey);
+    // The Site ID and API key are sent in a JSON POST body, never in the URL, so they
+    // cannot end up in web server or proxy access logs.
+    $url = 'https://lms-labs.com/api/plugin-unlock/verify';
+    $body = json_encode([
+        'pluginId' => 'paymentunlockassign',
+        'siteId'   => (string)$siteid,
+        'apiKey'   => (string)$apikey,
+    ]);
 
     // NOTE: session is deliberately NOT closed here (v1.2.7). Closing it caused
     // later session writes on the same request (e.g. redirect notifications on
     // student.php) to be silently discarded.
     $curl = new \curl();
+    $curl->setHeader(['Content-Type: application/json', 'Accept: application/json']);
     $curl->setopt(['CURLOPT_TIMEOUT' => 5, 'CURLOPT_CONNECTTIMEOUT' => 3, 'CURLOPT_SSL_VERIFYPEER' => true]);
-    $response  = $curl->get($url);
+    $response  = $curl->post($url, $body);
     $httpcode = $curl->info['http_code'] ?? 0;
     $data      = ($httpcode === 200 && $response) ? json_decode($response, true) : null;
 
@@ -651,9 +672,10 @@ function local_paymentunlockassign_create_stripe_session(
 
     $stripesecret = get_config('local_paymentunlockassign', 'stripe_secret_key');
     if (empty($stripesecret)) {
-        throw new moodle_exception('Stripe is not configured. Contact your administrator.');
+        throw new moodle_exception('error_stripe_not_configured', 'local_paymentunlockassign');
     }
 
+    $productname = get_string('stripe_product_name', 'local_paymentunlockassign', $attemptnumber);
     $postdata = http_build_query([
         'mode'                                            => 'payment',
         'success_url'                                     => $successurl,
@@ -661,7 +683,7 @@ function local_paymentunlockassign_create_stripe_session(
         'payment_method_types[]'                          => 'card',
         'line_items[0][price_data][currency]'             => strtolower($currency),
         'line_items[0][price_data][unit_amount]'          => (int)round($amount * 100),
-        'line_items[0][price_data][product_data][name]'   => 'Late Submission Unlock - Attempt ' . $attemptnumber,
+        'line_items[0][price_data][product_data][name]'   => $productname,
         'line_items[0][price_data][product_data][description]' => $assignname,
         'line_items[0][quantity]'                         => '1',
         'metadata[studentid]'                             => $studentid,
@@ -681,13 +703,13 @@ function local_paymentunlockassign_create_stripe_session(
     $httpcode = $curl2->info['http_code'];
 
     if (!$response) {
-        throw new moodle_exception('Failed to connect to Stripe. Please try again later.');
+        throw new moodle_exception('error_stripe_connect', 'local_paymentunlockassign');
     }
 
     $data = json_decode($response, true);
     if ($httpcode !== 200 || empty($data['url'])) {
-        $msg = isset($data['error']['message']) ? $data['error']['message'] : 'Unknown Stripe error';
-        throw new moodle_exception('Stripe error: ' . $msg);
+        $msg = $data['error']['message'] ?? get_string('error_stripe_unknown', 'local_paymentunlockassign');
+        throw new moodle_exception('error_stripe', 'local_paymentunlockassign', '', s($msg));
     }
 
     return ['url' => $data['url'], 'session_id' => $data['id']];
@@ -727,4 +749,167 @@ function local_paymentunlockassign_verify_stripe_signature($payload, $sigheader,
     $signedpayload  = $timestamp . '.' . $payload;
     $expected        = hash_hmac('sha256', $signedpayload, $secret);
     return in_array($expected, $signatures, true);
+}
+
+/**
+ * Enforce the payment lock inside the assignment itself.
+ *
+ * The plugin's lock used to be applied only by redirecting the "Add submission"
+ * page, so a locked student could still save a submission by posting the form
+ * directly, or through the web services and the mobile app. This sets Moodle's own
+ * "Prevent submission changes" flag ({assign_user_flags}.locked) while the student
+ * is locked by this plugin and clears it again when they pay, are reopened by an
+ * administrator, or the plugin stops applying to them. Moodle checks that flag in
+ * assign::submissions_open() for every submission path.
+ *
+ * Only flags this plugin set are ever cleared: a lock a teacher applied in the
+ * grading table is left alone (tracked in {local_paymentunlockassign_access}.moodlelock).
+ *
+ * @param int $cmid Course module id of the assignment.
+ * @param int $userid The student.
+ * @param stdClass|null|false $settings Plugin settings for the assignment, or null to load them.
+ * @return bool True if the student is locked by this plugin after the call.
+ * @package local_paymentunlockassign
+ */
+function local_paymentunlockassign_sync_submission_lock($cmid, $userid, $settings = null) {
+    global $DB, $CFG;
+
+    $cm = get_coursemodule_from_id('assign', $cmid);
+    if (!$cm || $userid <= 0) {
+        return false;
+    }
+    if ($settings === null) {
+        $settings = $DB->get_record('local_paymentunlockassign_settings', ['assignid' => $cm->id]);
+    }
+    $access = $DB->get_record('local_paymentunlockassign_access', ['studentid' => $userid, 'assignid' => $cm->id]);
+    $pluginlocked = $access && !empty($access->moodlelock);
+
+    $shouldlock = false;
+    $context = context_module::instance($cm->id);
+    if (
+        local_paymentunlockassign_is_enabled()
+        && $settings && !empty($settings->enabled)
+        && !has_capability('mod/assign:grade', $context, $userid)
+    ) {
+        $assignrecord = $DB->get_record('assign', ['id' => $cm->instance]);
+        if ($assignrecord) {
+            $dates = local_paymentunlockassign_get_effective_dates($assignrecord, $userid, $cm->course);
+            $lockdate = local_paymentunlockassign_get_lockdate($dates, $settings);
+            $probe = $access ?: (object)['status' => 'available', 'submittedat' => null, 'unlockexpiry' => null];
+            if (local_paymentunlockassign_derive_status($probe, $lockdate) === 'locked') {
+                // Never lock a student who could not pay to reopen because the plugin is not active.
+                $shouldlock = local_paymentunlockassign_check_unlock();
+            }
+        }
+    }
+
+    if (!$shouldlock && !$pluginlocked) {
+        return false;
+    }
+
+    require_once($CFG->dirroot . '/mod/assign/locallib.php');
+    $assign = new assign($context, $cm, null);
+
+    if ($shouldlock) {
+        $flags = $assign->get_user_flags($userid, true);
+        if (empty($flags->locked)) {
+            $flags->locked = 1;
+            $assign->update_user_flags($flags);
+            if (!$access) {
+                $access = local_paymentunlockassign_get_or_create_access($userid, $cm->id);
+            }
+            $access->moodlelock = 1;
+            $access->timemodified = time();
+            $DB->update_record('local_paymentunlockassign_access', $access);
+            local_paymentunlockassign_log_event('SUBMISSION_LOCK_APPLIED', [], $userid, $cm->id, 0);
+        }
+        return true;
+    }
+
+    // The plugin no longer locks this student: release the flag it set.
+    $flags = $assign->get_user_flags($userid, false);
+    if ($flags && !empty($flags->locked)) {
+        $flags->locked = 0;
+        $assign->update_user_flags($flags);
+    }
+    $access->moodlelock = 0;
+    $access->timemodified = time();
+    $DB->update_record('local_paymentunlockassign_access', $access);
+    local_paymentunlockassign_log_event('SUBMISSION_LOCK_RELEASED', [], $userid, $cm->id, 0);
+    return false;
+}
+
+/**
+ * Apply or release the submission lock for every student of one assignment.
+ *
+ * Used when an administrator saves the assignment settings and by the scheduled task.
+ *
+ * @param int $cmid Course module id of the assignment.
+ * @return int Number of students locked by this plugin after the call.
+ * @package local_paymentunlockassign
+ */
+function local_paymentunlockassign_sync_assignment_locks($cmid) {
+    global $DB;
+
+    $cm = get_coursemodule_from_id('assign', $cmid);
+    if (!$cm) {
+        return 0;
+    }
+    $settings = $DB->get_record('local_paymentunlockassign_settings', ['assignid' => $cm->id]);
+    $userids = $DB->get_fieldset_select(
+        'local_paymentunlockassign_access',
+        'studentid',
+        'assignid = :assignid AND moodlelock = 1',
+        ['assignid' => $cm->id]
+    );
+    if ($settings && !empty($settings->enabled) && local_paymentunlockassign_is_enabled()) {
+        $context = context_module::instance($cm->id);
+        $students = get_enrolled_users($context, 'mod/assign:submit', 0, 'u.id', null, 0, 0, true);
+        $userids = array_merge($userids, array_keys($students));
+    }
+    $locked = 0;
+    foreach (array_unique(array_map('intval', $userids)) as $userid) {
+        if (local_paymentunlockassign_sync_submission_lock($cm->id, $userid, $settings ?: false)) {
+            $locked++;
+        }
+    }
+    return $locked;
+}
+
+/**
+ * Close the web service and mobile app submission paths for locked students.
+ *
+ * Moodle calls this before running any external function. For mod_assign functions
+ * that name an assignment, the current user's submission lock is brought up to date
+ * first, so Moodle's own submissions_open() check refuses a locked student. The call
+ * itself is never replaced (always returns false).
+ *
+ * @param stdClass $externalfunctioninfo Function description from external_api.
+ * @param array $params Validated parameters, in declaration order.
+ * @return bool Always false.
+ * @package local_paymentunlockassign
+ */
+function local_paymentunlockassign_override_webservice_execution($externalfunctioninfo, $params) {
+    global $USER;
+
+    if (empty($externalfunctioninfo->name) || strpos($externalfunctioninfo->name, 'mod_assign_') !== 0) {
+        return false;
+    }
+    if (!isloggedin() || isguestuser() || empty($externalfunctioninfo->parameters_desc->keys)) {
+        return false;
+    }
+    $keys = array_keys($externalfunctioninfo->parameters_desc->keys);
+    if (count($keys) !== count($params)) {
+        return false;
+    }
+    $named = array_combine($keys, array_values($params));
+    $assignmentid = isset($named['assignmentid']) && is_scalar($named['assignmentid']) ? (int)$named['assignmentid'] : 0;
+    if ($assignmentid <= 0) {
+        return false;
+    }
+    $cm = get_coursemodule_from_instance('assign', $assignmentid);
+    if ($cm) {
+        local_paymentunlockassign_sync_submission_lock($cm->id, (int)$USER->id);
+    }
+    return false;
 }

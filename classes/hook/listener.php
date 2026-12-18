@@ -19,16 +19,47 @@ namespace local_paymentunlockassign\hook;
 /**
  * Hook listener for local_paymentunlockassign.
  *
- * Injects the "Reopen Assignment" button on the Moodle assignment submission
- * page when the assignment is locked for the current student.
+ * Enforces the payment lock on the assignment page and shows the "Reopen Assignment"
+ * notice when the assignment is locked for the current student.
  *
  * Uses core\hook\output\before_footer_html_generation (Moodle 4.3+).
  *
  * @package   local_paymentunlockassign
- * @copyright 2026 Essay Grader AI
+ * @copyright 2026 LMS Labs
  * @license   https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class listener {
+    /**
+     * Bring the current student's submission lock up to date before the assignment
+     * page handles the request.
+     *
+     * Runs straight after setup, before mod/assign/view.php saves or submits anything,
+     * so a locked student who posts the submission form directly is refused by Moodle's
+     * own submissions_open() check rather than only being redirected.
+     *
+     * @param \core\hook\after_config $hook
+     */
+    public static function after_config(\core\hook\after_config $hook): void {
+        global $CFG, $USER;
+
+        if (during_initial_install() || !empty($CFG->upgraderunning) || (defined('CLI_SCRIPT') && CLI_SCRIPT)) {
+            return;
+        }
+        $script = (string)($_SERVER['SCRIPT_FILENAME'] ?? '');
+        if (!preg_match('#/mod/assign/view\.php$#', $script)) {
+            return;
+        }
+        if (!isloggedin() || isguestuser()) {
+            return;
+        }
+        $cmid = optional_param('id', 0, PARAM_INT);
+        if ($cmid <= 0) {
+            return;
+        }
+        require_once($CFG->dirroot . '/local/paymentunlockassign/lib.php');
+        \local_paymentunlockassign_sync_submission_lock($cmid, (int)$USER->id);
+    }
+
     /**
      * Redirect locked students away from the assignment submission form.
      *
@@ -145,7 +176,7 @@ class listener {
      * @param \core\hook\output\before_footer_html_generation $hook
      */
     public static function before_footer(\core\hook\output\before_footer_html_generation $hook): void {
-        global $PAGE, $USER, $DB, $CFG;
+        global $PAGE, $USER, $DB, $CFG, $OUTPUT;
 
         // Ensure plugin lib functions are available — the hook manager does not
         // auto-include lib.php before dispatching.
@@ -232,101 +263,17 @@ class listener {
             }
         }
 
-        // Build the student payment page URL.
-        $studenturl = (new \moodle_url('/local/paymentunlockassign/student.php', [
-            'assignid' => $cm->id,
-            'courseid' => $cm->course,
-        ]))->out(false);
-
-        // Build the notice HTML.
-        if ($blocked) {
-            // Third-attempt blocked or awaiting approval — show info notice only.
-            $icon = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"'
-                  . ' fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;margin-right:10px;">'
-                  . '<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/>'
-                  . '<line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
-            $html = '<div class="payunlock-assign-notice alert alert-warning" role="alert"'
-                  . ' style="display:flex;align-items:center;gap:10px;margin-bottom:1rem;">'
-                  . $icon
-                  . '<span><strong>' . get_string('status_locked', 'local_paymentunlockassign') . '</strong>'
-                  . ' &mdash; ' . htmlspecialchars($blockedmsg) . '</span>'
-                  . '</div>';
-        } else {
-            // Show the "Reopen Assignment" button with the fee.
-            $feestr  = htmlspecialchars($currency) . ' $' . number_format($fee, 2);
-            $btntext = htmlspecialchars(get_string('reopen_assignment', 'local_paymentunlockassign'))
-                      . ' &mdash; ' . $feestr;
-            $notice   = htmlspecialchars(get_string('assignment_locked_notice', 'local_paymentunlockassign'));
-            $lockicon = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"'
-                  . ' fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;">'
-                  . '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>'
-                  . '<path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
-            $html = '<div class="payunlock-assign-notice alert alert-warning" role="alert"'
-                  . ' style="display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:1rem;">'
-                  . '<span style="display:flex;align-items:center;gap:8px;flex:1;min-width:200px;">'
-                  . $lockicon . '<span>' . $notice . '</span></span>'
-                  . '<a href="' . $studenturl . '" class="btn btn-warning payunlock-reopen-btn"'
-                  . ' style="white-space:nowrap;">' . $btntext . '</a>'
-                  . '</div>';
-        }
-
-        // Inject via JS so the notice appears before the submission status table
-        // (more prominent than footer injection). Guards against double-insertion.
-        // Also hides the native Moodle "Add Submission" button so the student cannot
-        // bypass the lock by clicking it directly — BUG-LOCK-INSTANT fix layer 3.
-        $encoded = json_encode($html);
-        $js = <<<JS
-require([], function () {
-    function hideAddSubmissionButtons() {
-        // Hide all native Moodle "Add submission" / "Edit submission" buttons.
-        // Covers Moodle 4.0-4.5 theme variants (Boost, Classic, child themes).
-        var selectors = [
-            'a[href*="action=editsubmission"]',
-            'button[data-action="add-submission"]',
-            '.submissionlinks a.btn',
-            '.submissionlinks button',
-            'form[action*="editsubmission"] button[type="submit"]',
+        $templatedata = [
+            'blocked'    => $blocked,
+            'blockedmsg' => $blockedmsg,
+            'studenturl' => (new \moodle_url('/local/paymentunlockassign/student.php', [
+                'assignid' => $cm->id,
+                'courseid' => $cm->course,
+            ]))->out(false),
+            'fee'        => \local_paymentunlockassign_format_fee($currency, $fee),
         ];
-        selectors.forEach(function (sel) {
-            document.querySelectorAll(sel).forEach(function (el) {
-                el.style.display = 'none';
-            });
-        });
-        // FIX-PUA-HIDEBTN (v1.2.7): Moodle 4.x/5.x render "Add submission" /
-        // "Edit submission" as a single_button GET form whose action is carried in a
-        // hidden input (name="action" value="editsubmission"), not in the form URL,
-        // so none of the selectors above matched it. Hide the whole button wrapper.
-        document.querySelectorAll('form input[name="action"][value="editsubmission"]').forEach(function (inp) {
-            var wrap = inp.closest('.singlebutton') || inp.closest('form');
-            if (wrap) { wrap.style.display = 'none'; }
-        });
-    }
-
-    function injectPayUnlockNotice() {
-        if (document.querySelector(".payunlock-assign-notice")) { return; }
-        var wrap = document.createElement("div");
-        wrap.innerHTML = {$encoded};
-        var anchor = document.querySelector(".submissionstatustable") ||
-                     document.querySelector(".grading-summary-container") ||
-                     document.querySelector("[data-region='assignment-submission-status']") ||
-                     document.querySelector("#assign-intro") ||
-                     document.querySelector("#region-main .box");
-        if (anchor) {
-            anchor.parentNode.insertBefore(wrap, anchor);
-        } else {
-            var main = document.getElementById("region-main");
-            if (main) { main.insertBefore(wrap, main.firstChild); }
-        }
-        hideAddSubmissionButtons();
-    }
-
-    if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", injectPayUnlockNotice);
-    } else {
-        injectPayUnlockNotice();
-    }
-});
-JS;
-        $PAGE->requires->js_init_code($js, false);
+        $hook->add_html($OUTPUT->render_from_template('local_paymentunlockassign/assign_notice', $templatedata));
+        // Moves the notice above the submission status table.
+        $PAGE->requires->js_call_amd('local_paymentunlockassign/notice', 'init');
     }
 }

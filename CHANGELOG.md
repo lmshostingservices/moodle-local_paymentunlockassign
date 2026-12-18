@@ -3,6 +3,23 @@
 All notable changes to Payment Unlock Assignment (`local_paymentunlockassign`) are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v1.3.0] - 2026-12-18
+
+### Security
+- **A locked student can no longer submit without paying.** The lock used to only redirect the "Add submission" page, so posting the submission form directly, the web services or the mobile app still worked. The plugin now turns on Moodle's own "Prevent submission changes" setting for locked students, which Moodle checks on every submission path. It is applied when the student opens or posts to the assignment, when an administrator saves the assignment settings, and by a new scheduled task every five minutes. Paying or an administrator reopen turns it off again. Locks set by teachers are never removed.
+- The LMS Labs Site ID and API key are now sent to lms-labs.com in a POST body instead of the URL, so they cannot appear in server or proxy logs.
+
+### Changed
+- Pages are rendered with Mustache templates and the page JavaScript moved to AMD modules. Override buttons ask for confirmation in a Moodle dialogue.
+- All user-facing text now comes from the language file, including settings headings, Stripe errors and webhook responses.
+- Removed the manual stylesheet include; Moodle loads styles.css by itself.
+
+### Fixed
+- The privacy provider now declares, exports and deletes the administrator overrides table, and covers the administrator who made an override and the actor in the audit log.
+
+### Upgrade notes
+- Adds one column to the access table. Nothing to do after upgrading; make sure cron runs.
+
 ## [v1.2.10] - 2026-12-09
 
 ### Changed

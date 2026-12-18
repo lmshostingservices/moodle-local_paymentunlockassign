@@ -102,3 +102,26 @@
     margin: 2px;
     white-space: nowrap;
 }
+
+.payunlock-assign-notice {
+    gap: 12px;
+    margin-bottom: 1rem;
+}
+
+.payunlock-notice-text {
+    flex: 1;
+    min-width: 200px;
+}
+
+.payunlock-reopen-btn {
+    white-space: nowrap;
+}
+
+.payunlock-input-narrow {
+    width: 120px;
+}
+
+.payunlock-notactive {
+    max-width: 680px;
+    margin: 2rem auto;
+}

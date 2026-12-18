@@ -22,13 +22,18 @@
  * "Reopen Assignment" button on the assignment submission page.
  *
  * @package   local_paymentunlockassign
- * @copyright 2026 Essay Grader AI
+ * @copyright 2026 LMS Labs
  * @license   https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
 defined('MOODLE_INTERNAL') || die();
 
 $callbacks = [
+    [
+        'hook'     => \core\hook\after_config::class,
+        'callback' => [\local_paymentunlockassign\hook\listener::class, 'after_config'],
+        'priority' => 500,
+    ],
     [
         'hook'     => \core\hook\output\before_http_headers::class,
         'callback' => [\local_paymentunlockassign\hook\listener::class, 'before_http_headers'],

@@ -1,0 +1,44 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_paymentunlockassign/assign_notice
+
+    Locked notice shown on the assignment page, with the Reopen Assignment button.
+
+    Context variables required for this template:
+    * blocked - Whether further attempts are blocked or need approval
+    * blockedmsg - Message shown when blocked
+    * studenturl - URL of the payment page
+    * fee - Formatted fee for the next attempt
+
+    Example context (json):
+    {
+        "blocked": false,
+        "blockedmsg": "",
+        "studenturl": "https://example.com/local/paymentunlockassign/student.php?assignid=2",
+        "fee": "AUD $75.00"
+    }
+}}
+<div class="payunlock-assign-notice alert alert-warning d-flex align-items-center flex-wrap" role="alert">
+    {{#blocked}}
+        <span class="payunlock-notice-text">{{#pix}} t/locked, core {{/pix}}<strong>{{#str}} status_locked, local_paymentunlockassign {{/str}}</strong> &mdash; {{blockedmsg}}</span>
+    {{/blocked}}
+    {{^blocked}}
+        <span class="payunlock-notice-text">{{#pix}} t/locked, core {{/pix}}{{#str}} assignment_locked_notice, local_paymentunlockassign {{/str}}</span>
+        <a href="{{studenturl}}" class="btn btn-warning payunlock-reopen-btn">{{#str}} reopen_assignment, local_paymentunlockassign {{/str}} &mdash; {{fee}}</a>
+    {{/blocked}}
+</div>

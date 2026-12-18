@@ -57,20 +57,20 @@ header('Content-Type: application/json');
 $webhooksecret = get_config('local_paymentunlockassign', 'stripe_webhook_secret');
 if (empty($webhooksecret)) {
     http_response_code(400);
-    echo json_encode(['error' => 'Webhook secret not configured']);
+    echo json_encode(['error' => get_string('webhook_error_nosecret', 'local_paymentunlockassign')]);
     exit;
 }
 
 if (!local_paymentunlockassign_verify_stripe_signature($payload, $sigheader, $webhooksecret)) {
     http_response_code(400);
-    echo json_encode(['error' => 'Invalid signature']);
+    echo json_encode(['error' => get_string('webhook_error_signature', 'local_paymentunlockassign')]);
     exit;
 }
 
 $event = json_decode($payload, true);
 if (!$event || empty($event['type'])) {
     http_response_code(400);
-    echo json_encode(['error' => 'Invalid JSON']);
+    echo json_encode(['error' => get_string('webhook_error_json', 'local_paymentunlockassign')]);
     exit;
 }
 
@@ -86,7 +86,7 @@ $session = $event['data']['object'];
 // FIX-PUA-PAIDONLY (v1.2.7): only unlock when Stripe reports the session as paid.
 if (isset($session['payment_status']) && $session['payment_status'] !== 'paid') {
     http_response_code(200);
-    echo json_encode(['received' => true, 'note' => 'Payment not completed, not unlocking']);
+    echo json_encode(['received' => true, 'note' => get_string('webhook_note_unpaid', 'local_paymentunlockassign')]);
     exit;
 }
 $studentid      = isset($session['metadata']['studentid']) ? (int)$session['metadata']['studentid'] : 0;
@@ -97,7 +97,7 @@ $stripesessionid = $session['id'] ?? '';
 
 if (!$studentid || !$assignid || !$stripesessionid) {
     http_response_code(400);
-    echo json_encode(['error' => 'Missing metadata']);
+    echo json_encode(['error' => get_string('webhook_error_metadata', 'local_paymentunlockassign')]);
     exit;
 }
 
@@ -105,13 +105,13 @@ if (!$studentid || !$assignid || !$stripesessionid) {
 $payment = $DB->get_record('local_paymentunlockassign_payments', ['stripesessionid' => $stripesessionid]);
 if (!$payment) {
     http_response_code(200);
-    echo json_encode(['warning' => 'Payment record not found, ignoring']);
+    echo json_encode(['warning' => get_string('webhook_note_notfound', 'local_paymentunlockassign')]);
     exit;
 }
 
 if ($payment->status === 'success') {
     http_response_code(200);
-    echo json_encode(['received' => true, 'note' => 'Already processed']);
+    echo json_encode(['received' => true, 'note' => get_string('webhook_note_processed', 'local_paymentunlockassign')]);
     exit;
 }
 
@@ -140,6 +140,9 @@ $DB->update_record('local_paymentunlockassign_access', $access);
 
 // Extend Moodle assignment due date for this student.
 local_paymentunlockassign_extend_moodle_assignment($assignid, $studentid, $unlockexpiry);
+
+// Release the submission lock so the student can submit straight away.
+local_paymentunlockassign_sync_submission_lock($assignid, $studentid);
 
 // Log audit event.
 local_paymentunlockassign_log_event(
